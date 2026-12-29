@@ -26,8 +26,8 @@ export function buildDriveableHypercar(
 ): DriveableVehicleRig {
   const group = new THREE.Group();
   group.name = 'PlayerDriveableHypercar';
-  group.position.set(-7.2, 0.35, 29.8);
-  group.rotation.y = Math.PI * 0.5;
+  group.position.set(-6.8, 0.35, 28.4);
+  group.rotation.y = Math.PI * 0.2;
   scene.add(group);
 
   // Instant sleek fallback until real hypercar.glb streams in
@@ -61,8 +61,8 @@ export function buildDriveableHypercar(
     getSpeedKmh: () => Math.round(Math.abs(speed) * 3.6),
     resetPosition() {
       speed = 0;
-      heading = Math.PI * 0.5;
-      group.position.set(-7.2, 0.35, 29.8);
+      heading = Math.PI * 0.2;
+      group.position.set(-6.8, 0.35, 28.4);
       group.rotation.y = heading;
     },
     update(dt, active, keys, touch, isBlocked) {

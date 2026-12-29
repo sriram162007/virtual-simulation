@@ -69,13 +69,13 @@ export function buildDistrictsAndCoast(
   const waterGeo = bag.addGeo(new THREE.PlaneGeometry(2200, 2200));
   const waterNormals = createWaterNormalsTexture(bag);
   const water = new Water(waterGeo, {
-    textureWidth: 512,
-    textureHeight: 512,
+    textureWidth: 256,
+    textureHeight: 256,
     waterNormals,
     sunDirection: new THREE.Vector3(0.55, 0.35, -0.75).normalize(),
     sunColor: 0xffd2a0,
     waterColor: 0x07263d,
-    distortionScale: 1.1,
+    distortionScale: 1.0,
     fog: true,
   });
   water.rotation.x = -Math.PI / 2;

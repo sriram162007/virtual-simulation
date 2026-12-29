@@ -101,8 +101,8 @@ export function buildMegaCityPeninsula(
     const intersections: [number, number, number][] = [
       [-56, 74, 0],
       [62, 74, Math.PI],
-      [-34, 29, 0],
-      [34, 29, Math.PI],
+      [-42, 34, 0],
+      [42, 34, Math.PI],
       [-56, -22, Math.PI / 2],
       [62, -22, -Math.PI / 2],
       [148, -22, Math.PI / 2],

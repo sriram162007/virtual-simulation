@@ -6,7 +6,6 @@ import {
   createZCloudSignTexture,
 } from './textures';
 import { buildShameerCharacter, type ShameerCharacterRig } from './shameerCharacter';
-import { tryLoadModelAsset } from './modelLoader';
 import { buildLuxuryCurrencyVault, type CurrencyVaultRig } from './currencyVault';
 
 export interface AnimatedMonuments {
@@ -345,16 +344,11 @@ export function buildMonuments(scene: THREE.Scene, bag: DisposalBag): AnimatedMo
   goldWashR.position.set(5.8, 12.0, 7.4);
   zqGroup.add(goldWashL, goldWashR);
 
-  // Sculpted Matte-Black Luxury Hypercar parked beside Shameer
-  const car = buildSculptedHypercar(bag, goldMat);
-  car.position.set(2.3, 0.35, 9.8);
-  car.rotation.y = Math.PI * 0.2;
-  zqGroup.add(car);
+  // Old procedural black box car removed — single clean real hypercar.glb mounted via driveableVehicle.ts!
 
-  // 3D SHAMEER standing heroically beside his hypercar on the ZCloud portico!
+  // 3D SHAMEER standing cleanly on the illuminated ZCloud portico!
   const shameer = buildShameerCharacter(bag);
-  // Placed in world coordinates so WASD walking can move freely across Virex Bay!
-  shameer.group.position.set(-11.3, 0.35, 27.6);
+  shameer.group.position.set(-11.5, 0.35, 27.6);
   shameer.group.rotation.y = 0.24;
   scene.add(shameer.group);
 
@@ -432,126 +426,4 @@ export function buildMonuments(scene: THREE.Scene, bag: DisposalBag): AnimatedMo
     flagSpot,
     vaultLight: vault.vaultLight,
   };
-}
-
-/**
- * Sculpted low-slung matte-black luxury hypercar with curved roofline,
- * glowing LED headlight/taillight bars, tinted cabin glass, and metallic rims.
- */
-function buildSculptedHypercar(bag: DisposalBag, goldMat: THREE.Material): THREE.Group {
-  const car = new THREE.Group();
-  const fallback = new THREE.Group();
-  car.add(fallback);
-  const bodyMat = bag.addMat(
-    new THREE.MeshPhysicalMaterial({
-      color: '#10141c',
-      metalness: 0.82,
-      roughness: 0.24,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-    })
-  );
-  const glassMat = bag.addMat(
-    new THREE.MeshPhysicalMaterial({
-      color: '#0b1829',
-      metalness: 0.94,
-      roughness: 0.05,
-      clearcoat: 1.0,
-    })
-  );
-
-  // Lower sculpted body wedge
-  const lower = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(2.14, 0.44, 4.6)), bodyMat);
-  lower.position.y = 0.45;
-  lower.castShadow = true;
-  fallback.add(lower);
-
-  // Front curved hood slope
-  const hood = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(2.04, 0.22, 1.5)), bodyMat);
-  hood.position.set(0, 0.65, 1.45);
-  hood.rotation.x = 0.14;
-  fallback.add(hood);
-
-  // Sleek aerodynamic curved glass canopy
-  const canopy = new THREE.Mesh(bag.addGeo(new THREE.SphereGeometry(0.96, 18, 12)), glassMat);
-  canopy.scale.set(0.94, 0.56, 1.55);
-  canopy.position.set(0, 0.84, -0.18);
-  fallback.add(canopy);
-
-  // Carbon/gold side skirts & rear diffuser wing
-  const wing = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(2.06, 0.07, 0.36)), goldMat);
-  wing.position.set(0, 0.95, -2.14);
-  fallback.add(wing);
-
-  [-0.78, 0.78].forEach((sx) => {
-    const strut = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(0.08, 0.32, 0.2)), bodyMat);
-    strut.position.set(sx, 0.78, -2.05);
-    fallback.add(strut);
-  });
-
-  // Load real Ferrari 458 Italia PBR hypercar.glb if installed in manifest.json
-  tryLoadModelAsset('hypercar', 1.32, 0).then((asset) => {
-    if (!asset) return;
-    asset.root.traverse((obj) => {
-      const m = obj as THREE.Mesh;
-      if (!m.isMesh) return;
-      const n = (m.name || '').toLowerCase();
-      if (n.includes('body') || n.includes('paint')) {
-        m.material = new THREE.MeshPhysicalMaterial({
-          color: '#0e121a',
-          metalness: 0.72,
-          roughness: 0.28,
-          clearcoat: 0.85,
-          clearcoatRoughness: 0.12,
-        });
-      } else if (n.includes('trim') || n.includes('brake') || n.includes('yellow')) {
-        m.material = new THREE.MeshStandardMaterial({
-          color: '#d4af37',
-          metalness: 0.9,
-          roughness: 0.22,
-        });
-      }
-    });
-    fallback.visible = false;
-    car.add(asset.root);
-  });
-
-  // Full-width glowing LED headlight & taillight bars
-  const hlBar = new THREE.Mesh(
-    bag.addGeo(new THREE.BoxGeometry(1.75, 0.07, 0.08)),
-    bag.addMat(new THREE.MeshBasicMaterial({ color: '#fff7d6' }))
-  );
-  hlBar.position.set(0, 0.54, 2.31);
-  fallback.add(hlBar);
-
-  const tlBar = new THREE.Mesh(
-    bag.addGeo(new THREE.BoxGeometry(1.82, 0.07, 0.08)),
-    bag.addMat(new THREE.MeshBasicMaterial({ color: '#ff2952' }))
-  );
-  tlBar.position.set(0, 0.56, -2.31);
-  fallback.add(tlBar);
-
-  // Wheels with gleaming gold rims
-  const wheelGeo = bag.addGeo(new THREE.CylinderGeometry(0.38, 0.38, 0.28, 20));
-  wheelGeo.rotateZ(Math.PI / 2);
-  const tireMat = bag.addMat(new THREE.MeshStandardMaterial({ color: '#0f1115', roughness: 0.82 }));
-  (
-    [
-      [-1.06, 0.38, 1.44],
-      [1.06, 0.38, 1.44],
-      [-1.06, 0.38, -1.44],
-      [1.06, 0.38, -1.44],
-    ] as [number, number, number][]
-  ).forEach(([x, y, z]) => {
-    const w = new THREE.Mesh(wheelGeo, tireMat);
-    const rim = new THREE.Mesh(
-      bag.addGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.3, 12).rotateZ(Math.PI / 2)),
-      goldMat
-    );
-    w.add(rim);
-    w.position.set(x, y, z);
-    fallback.add(w);
-  });
-
-  return car;
 }

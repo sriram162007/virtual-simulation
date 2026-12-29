@@ -4,9 +4,6 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { createDisposalBag, type DisposalBag, type LightingMood } from './types';
 import { buildMonuments, type AnimatedMonuments } from './monuments';
 import { buildDistrictsAndCoast, type AnimatedEnvironment } from './districts';
-import { buildTrafficAndBeacons, type TrafficSystem } from './traffic';
-import { buildLifestyleZones, type LifestyleZonesRig } from './lifestyleZones';
-import { mountRealWorldAssets } from './realWorldAssets';
 import { loadMoodHDRI } from './modelLoader';
 import { buildMegaCityPeninsula, type MegaDistrictsRig } from './megaDistrictsBuilder';
 import { buildShameerEstate } from './megaEstate';
@@ -77,15 +74,12 @@ export function buildAureonWorld(
 
   const env: AnimatedEnvironment = buildDistrictsAndCoast(scene, bag);
   const monuments: AnimatedMonuments = buildMonuments(scene, bag);
-  const traffic: TrafficSystem = buildTrafficAndBeacons(scene, bag);
-  const lifestyle: LifestyleZonesRig = buildLifestyleZones(scene, bag);
   const megaCity: MegaDistrictsRig = buildMegaCityPeninsula(scene, bag);
   buildShameerEstate(scene, bag);
   buildMansionInteriors(scene, bag);
   const hypercar = buildDriveableHypercar(scene, bag);
   const megaTraffic: MegaTrafficSystem = buildMegaTraffic(scene, bag);
   const megaCrowd: MegaCrowdSystem = buildMegaCrowd(scene);
-  const realAssets = mountRealWorldAssets(scene, bag);
 
   const applyMood = (mood: LightingMood) => {
     const waterUniforms = env.water.material.uniforms;
@@ -279,9 +273,7 @@ export function buildAureonWorld(
     // REAL Water shader wave animation
     env.water.material.uniforms['time'].value += dt * 0.55;
 
-    // Moving boulevard cars, Mega City highway traffic, pedestrians & ambient beacons
-    traffic.update(dt, elapsed);
-    lifestyle.update(dt, elapsed);
+    // Single unified traffic fleet, rigged walking pedestrians & animated districts (zero duplicate layers!)
     megaTraffic.update(dt);
     megaCrowd.update(dt);
     megaCity.update(elapsed);
@@ -321,7 +313,6 @@ export function buildAureonWorld(
       envTarget = null;
       megaCrowd.dispose();
       monuments.shameer.dispose();
-      realAssets.dispose();
       sky.geometry.dispose();
       (sky.material as THREE.Material).dispose();
       bag.disposeAll();

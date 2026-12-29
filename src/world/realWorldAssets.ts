@@ -153,58 +153,46 @@ export function mountRealWorldAssets(scene: THREE.Scene, _bag: DisposalBag) {
       }
     }
 
-    // 3. Real Parked Sport Bike neatly aligned in South Boulevard Westbound curb lane (ZERO overlap!)
+    // 3. Real Parked Sport Bike on open West Boulevard curb (100% clear of HQ, Pool & Beach!)
     if (installed.includes('bike.glb')) {
       const tpl = await loadTemplate('bike.glb');
       if (tpl && !disposed) {
         normalizeAndGround(tpl, 1.28, 0.04);
-        tpl.position.x = -20.0;
+        tpl.position.x = -24.5;
         tpl.position.z = 27.4;
         tpl.rotation.y = -Math.PI / 2;
         group.add(tpl);
       }
     }
 
-    // 4. Real Electric SUVs aligned cleanly inside proper Boulevard road lanes (driving straight!)
+    // 4. Real Electric SUVs strictly on OPEN North Road lanes (ZERO Pool/HQ/Beach overlap!)
     if (installed.includes('electric_suv.glb')) {
       const tpl = await loadTemplate('electric_suv.glb');
       if (tpl && !disposed) {
-        // Eastbound lane on South Road (z = 30.6, facing +X)
+        // Eastbound lane on North Road (z = -26.4, facing +X)
         normalizeAndGround(tpl, 1.75, 0.04);
-        tpl.position.x = 6.0;
-        tpl.position.z = 30.6;
+        tpl.position.x = 12.0;
+        tpl.position.z = -26.4;
         tpl.rotation.y = Math.PI / 2;
         group.add(tpl);
 
         // Westbound lane on North Road (z = -29.6, facing -X)
         const suv2 = tpl.clone(true);
-        suv2.position.set(14.0, suv2.position.y, -29.6);
+        suv2.position.set(-16.0, suv2.position.y, -29.6);
         suv2.rotation.y = -Math.PI / 2;
         group.add(suv2);
-
-        // Southbound lane on East Road (x = 32.4, facing +Z)
-        const suv3 = tpl.clone(true);
-        suv3.position.set(32.4, suv3.position.y, 4.0);
-        suv3.rotation.y = 0;
-        group.add(suv3);
       }
     }
 
-    // 5. Real Luxury Executive MPV aligned cleanly in South Road Westbound lane (NO grass/curb overlap!)
+    // 5. Real Luxury Executive MPV strictly on OPEN North Road lane (ZERO Pool/HQ overlap!)
     if (installed.includes('luxury_mpv.glb')) {
       const tpl = await loadTemplate('luxury_mpv.glb');
       if (tpl && !disposed) {
         normalizeAndGround(tpl, 1.85, 0.04);
-        tpl.position.x = 19.5;
-        tpl.position.z = 27.4;
-        tpl.rotation.y = -Math.PI / 2;
+        tpl.position.x = -2.0;
+        tpl.position.z = -26.4;
+        tpl.rotation.y = Math.PI / 2;
         group.add(tpl);
-
-        // Second MPV cruising Eastbound on North Road (z = -26.4, facing +X)
-        const mpv2 = tpl.clone(true);
-        mpv2.position.set(-12.0, mpv2.position.y, -26.4);
-        mpv2.rotation.y = Math.PI / 2;
-        group.add(mpv2);
       }
     }
 
