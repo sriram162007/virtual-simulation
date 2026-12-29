@@ -5,7 +5,9 @@ import { tryLoadModelAsset } from './modelLoader';
 
 interface MovingVehicle {
   obj: THREE.Object3D;
+  wheels: THREE.Object3D[];
   curve: THREE.CatmullRomCurve3;
+  curveLen: number;
   t: number;
   speed: number;
   lane: number;
@@ -17,24 +19,36 @@ export interface MegaTrafficSystem {
   setDensityScale: (scale: number) => void;
 }
 
+function collectWheelNodes(root: THREE.Object3D): THREE.Object3D[] {
+  const wheels: THREE.Object3D[] = [];
+  root.traverse((obj) => {
+    if (/wheel/i.test(obj.name)) {
+      wheels.push(obj);
+    }
+  });
+  return wheels;
+}
+
 /**
  * Living pooled traffic system spanning ALL 3 connected arterial road loops:
- * - Uses REAL installed GLB vehicle clones (hypercar, electric_suv, luxury_mpv, bike)
- * - Cleanly falls back to sleek pooled InstancedMesh vehicles while GLBs stream in
- * - Zero vehicles driving through buildings — every vehicle strictly tracks road curves & lane offsets!
+ * - REAL GLB vehicle fleet (hypercar.glb, electric_suv.glb, luxury_mpv.glb, bike.glb)
+ * - Auto-rotates real `wheel_*` child nodes proportionally to forward travel distance!
+ * - Smooth traffic signal cycle pauses vehicles briefly near downtown intersections.
+ * - Zero vehicles driving through buildings — strictly tracks road curves & lane offsets!
  */
 export function buildMegaTraffic(scene: THREE.Scene, bag: DisposalBag): MegaTrafficSystem {
   const curves = MEGA_ROAD_ROUTES.map(
     (r) => new THREE.CatmullRomCurve3(r.points, r.closed, 'catmullrom', 0.14)
   );
+  const curveLens = curves.map((c) => c.getLength());
 
   const vehicles: MovingVehicle[] = [];
   const realGroup = new THREE.Group();
   realGroup.name = 'MegaRealTraffic';
   scene.add(realGroup);
 
-  // Instant zero-stall pooled fallback fleet (cars + buses + bikes) so city is alive on frame 1!
-  const poolCount = 26;
+  // Instant pooled fallback fleet (cars + buses) so city has traffic on frame 1
+  const poolCount = 24;
   const carGeo = bag.addGeo(new THREE.BoxGeometry(1.85, 0.78, 4.1));
   const carMat = bag.addMat(
     new THREE.MeshStandardMaterial({ color: '#1b2434', metalness: 0.85, roughness: 0.24 })
@@ -57,9 +71,13 @@ export function buildMegaTraffic(scene: THREE.Scene, bag: DisposalBag): MegaTraf
     isBus: i % 9 === 0,
   }));
 
-  // Progressively spawn REAL GLB hero traffic (electric_suv, luxury_mpv, hypercar, bike)
+  // Spawn REAL GLB vehicles with rotating wheel nodes
   const spawnRealFleet = async () => {
-    const specs: { slot: 'electric_suv' | 'luxury_mpv' | 'hypercar' | 'bike'; h: number; count: number }[] = [
+    const specs: {
+      slot: 'electric_suv' | 'luxury_mpv' | 'hypercar' | 'bike';
+      h: number;
+      count: number;
+    }[] = [
       { slot: 'electric_suv', h: 1.75, count: 4 },
       { slot: 'luxury_mpv', h: 1.9, count: 3 },
       { slot: 'hypercar', h: 1.32, count: 3 },
@@ -75,9 +93,13 @@ export function buildMegaTraffic(scene: THREE.Scene, bag: DisposalBag): MegaTraf
         realGroup.add(clone);
         vehicles.push({
           obj: clone,
+          wheels: collectWheelNodes(clone),
           curve: curves[curveIdx],
+          curveLen: curveLens[curveIdx],
           t: (i * 0.27 + 0.08) % 1,
-          speed: (sp.slot === 'bike' ? 0.022 : sp.slot === 'hypercar' ? 0.02 : 0.014) * MEGA_ROAD_ROUTES[curveIdx].speedScale,
+          speed:
+            (sp.slot === 'bike' ? 0.022 : sp.slot === 'hypercar' ? 0.02 : 0.014) *
+            MEGA_ROAD_ROUTES[curveIdx].speedScale,
           lane: i % 2 === 0 ? 2.2 : -2.2,
           dir: i % 2 === 0 ? 1 : -1,
         });
@@ -87,6 +109,7 @@ export function buildMegaTraffic(scene: THREE.Scene, bag: DisposalBag): MegaTraf
   spawnRealFleet();
 
   let densityScale = 1.0;
+  let clockSec = 0;
   const dummy = new THREE.Object3D();
   const pos = new THREE.Vector3();
   const tan = new THREE.Vector3();
@@ -98,7 +121,10 @@ export function buildMegaTraffic(scene: THREE.Scene, bag: DisposalBag): MegaTraf
       densityScale = Math.max(0.2, Math.min(1.5, scale));
     },
     update(dt: number) {
-      // Update pooled fallback fleet
+      clockSec += dt;
+      // 18-second traffic light cycle (12s green, 6s red at x≈±34, z≈29)
+      const isRedEW = (clockSec % 18) > 12;
+
       for (let i = 0; i < poolCount; i++) {
         const c = pooled[i];
         const curve = curves[c.curveIdx];
@@ -133,9 +159,14 @@ export function buildMegaTraffic(scene: THREE.Scene, bag: DisposalBag): MegaTraf
       heads.instanceMatrix.needsUpdate = true;
       tails.instanceMatrix.needsUpdate = true;
 
-      // Update REAL GLB moving vehicles
+      // Update REAL GLB vehicles + spin wheel nodes + obey red signal near downtown junction
       for (const v of vehicles) {
-        v.t = (v.t + dt * v.speed * v.dir * densityScale + 1) % 1;
+        const distAt = v.curve.getPointAt(v.t, pos);
+        const nearSignal =
+          isRedEW && Math.abs(distAt.z - 29) < 3.5 && Math.abs(distAt.x) > 36 && Math.abs(distAt.x) < 42;
+
+        const step = nearSignal ? 0 : dt * v.speed * v.dir * densityScale;
+        v.t = (v.t + step + 1) % 1;
         v.curve.getPointAt(v.t, pos);
         v.curve.getTangentAt(v.t, tan).normalize();
         if (v.dir < 0) tan.negate();
@@ -143,6 +174,15 @@ export function buildMegaTraffic(scene: THREE.Scene, bag: DisposalBag): MegaTraf
         pos.addScaledVector(side, v.lane);
         v.obj.position.set(pos.x, 0.08, pos.z);
         v.obj.rotation.y = Math.atan2(tan.x, tan.z);
+
+        // Rotate real wheel child nodes proportionally to meters travelled
+        const meters = Math.abs(step) * v.curveLen;
+        if (meters > 0 && v.wheels.length > 0) {
+          const dAngle = meters / 0.36;
+          for (const w of v.wheels) {
+            w.rotation.x += dAngle;
+          }
+        }
       }
     },
   };

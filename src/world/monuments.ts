@@ -334,10 +334,16 @@ export function buildMonuments(scene: THREE.Scene, bag: DisposalBag): AnimatedMo
   signCanopy.position.set(0, 6.08, 8.86);
   zqGroup.add(signCanopy);
 
-  // Warm lobby entrance glow
-  const lobbyLight = new THREE.PointLight('#ffe4b5', 22, 18, 1.5);
-  lobbyLight.position.set(0, 4.0, 7.6);
+  // Warm architectural facade wash & luxury lobby entrance lighting
+  const lobbyLight = new THREE.PointLight('#ffe4b5', 28, 22, 1.4);
+  lobbyLight.position.set(0, 4.0, 7.8);
   zqGroup.add(lobbyLight);
+
+  const goldWashL = new THREE.PointLight('#f5c96e', 18, 20, 1.5);
+  goldWashL.position.set(-5.8, 12.0, 7.4);
+  const goldWashR = new THREE.PointLight('#38bdf8', 14, 20, 1.5);
+  goldWashR.position.set(5.8, 12.0, 7.4);
+  zqGroup.add(goldWashL, goldWashR);
 
   // Sculpted Matte-Black Luxury Hypercar parked beside Shameer
   const car = buildSculptedHypercar(bag, goldMat);

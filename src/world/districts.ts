@@ -354,12 +354,13 @@ export function buildDistrictsAndCoast(
     yachts.push(y);
   });
 
-  // 7. Sculpted Multi-Part Coastal Palm Trees with Stone Planters
+  // 7. Sculpted Multi-Part Coastal Palm Trees with Stone Planters (keep ZCloud HQ & Shameer sightline clean!)
   const treePositions: [number, number][] = [];
   for (let x = -46; x <= 46; x += 10) {
+    if (x >= -22 && x <= 4) continue;
     treePositions.push([x, 34.0]);
   }
-  [-20, -8, 12, 23].forEach((z) => {
+  [-20, -8, 12].forEach((z) => {
     treePositions.push([-30.0, z], [30.0, z]);
   });
 

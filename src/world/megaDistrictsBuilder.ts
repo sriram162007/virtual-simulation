@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { DisposalBag } from './types';
-import { createAsphaltTexture, createSkyscraperWindowTextures } from './textures';
+import { createSkyscraperWindowTextures } from './textures';
 import { tryLoadModelAsset } from './modelLoader';
 
 export interface MegaDistrictsRig {
@@ -10,10 +10,11 @@ export interface MegaDistrictsRig {
 }
 
 /**
- * Expands the small floating island into a massive connected 460m x 300m coastal peninsula
- * hosting ALL 10 distinct districts with InstancedMesh urban density, roads, Central Park,
- * Beach & Nightlife Pub/DJ Stage, Industrial Logistics Yard, Residential Villas,
- * Commercial Shopping Atrium, Financial District & Aureon International Airport!
+ * Expands the city into a massive connected 450m x 290m coastal peninsula using:
+ * - REAL PBR ground textures from public/textures/ (asphalt_diff/nor, sand_diff/nor)
+ * - REAL ultra-light GLB skyscrapers (skyscrapers.glb, tower_fins.glb, tower_ribbon.glb)
+ * - REAL GLB coconut palm groves (palm.glb) across Beach, Marina & Central Park
+ * - REAL GLB traffic lights (traffic_light.glb) at major intersections
  */
 export function buildMegaCityPeninsula(
   scene: THREE.Scene,
@@ -23,7 +24,27 @@ export function buildMegaCityPeninsula(
   root.name = 'MegaCityPeninsula';
   scene.add(root);
 
-  // 1. Expansive Coastal Mainland Terrain (replaces small floating island look!)
+  const texLoader = new THREE.TextureLoader();
+
+  // Real PBR Asphalt Texture Pair from public/textures/
+  const asphaltDiff = bag.addTex(texLoader.load('/textures/asphalt_diff.jpg'));
+  asphaltDiff.colorSpace = THREE.SRGBColorSpace;
+  asphaltDiff.wrapS = asphaltDiff.wrapT = THREE.RepeatWrapping;
+  asphaltDiff.repeat.set(16, 2);
+  const asphaltNor = bag.addTex(texLoader.load('/textures/asphalt_nor.jpg'));
+  asphaltNor.wrapS = asphaltNor.wrapT = THREE.RepeatWrapping;
+  asphaltNor.repeat.set(16, 2);
+
+  // Real PBR Golden Sand Texture Pair from public/textures/
+  const sandDiff = bag.addTex(texLoader.load('/textures/sand_diff.jpg'));
+  sandDiff.colorSpace = THREE.SRGBColorSpace;
+  sandDiff.wrapS = sandDiff.wrapT = THREE.RepeatWrapping;
+  sandDiff.repeat.set(10, 4);
+  const sandNor = bag.addTex(texLoader.load('/textures/sand_nor.jpg'));
+  sandNor.wrapS = sandNor.wrapT = THREE.RepeatWrapping;
+  sandNor.repeat.set(10, 4);
+
+  // 1. Expansive Coastal Mainland Terrain
   const landMat = bag.addMat(
     new THREE.MeshStandardMaterial({ color: '#1b2330', roughness: 0.78, metalness: 0.14 })
   );
@@ -32,20 +53,28 @@ export function buildMegaCityPeninsula(
   peninsula.receiveShadow = true;
   root.add(peninsula);
 
-  // Sandy Golden Beach Coastline Extension on South-West Shore
+  // Sandy Golden Beach Coastline using REAL PBR sand textures
   const sandMat = bag.addMat(
-    new THREE.MeshStandardMaterial({ color: '#c4a478', roughness: 0.94, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({
+      map: sandDiff,
+      normalMap: sandNor,
+      roughness: 0.94,
+      metalness: 0.02,
+    })
   );
   const beachStrip = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(118, 0.9, 44)), sandMat);
   beachStrip.position.set(-66, -0.42, 114);
   beachStrip.receiveShadow = true;
   root.add(beachStrip);
 
-  // 2. Connected Multi-Lane Arterial Highway Network linking ALL 10 Districts
-  const asphalt = createAsphaltTexture(bag);
-  asphalt.repeat.set(18, 2);
+  // 2. Connected Multi-Lane Arterial Highway Network using REAL PBR asphalt
   const roadMat = bag.addMat(
-    new THREE.MeshStandardMaterial({ map: asphalt, color: '#161b25', roughness: 0.34, metalness: 0.4 })
+    new THREE.MeshStandardMaterial({
+      map: asphaltDiff,
+      normalMap: asphaltNor,
+      roughness: 0.42,
+      metalness: 0.25,
+    })
   );
   const addRoad = (x: number, z: number, w: number, d: number) => {
     const r = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(w, d)), roadMat);
@@ -55,13 +84,10 @@ export function buildMegaCityPeninsula(
     root.add(r);
   };
 
-  // Grand East-West Arterials
   addRoad(8, 74, 420, 12);     // Coastal Highway
   addRoad(4, -22, 310, 10);    // Cross-City Midtown Expressway
   addRoad(4, -110, 310, 10);   // North Bypass
   addRoad(8, -148, 415, 11);   // Outer Ring North
-
-  // Grand North-South Arterials
   addRoad(-192, -38, 11, 230); // West Estate-Residential Ave
   addRoad(-140, -66, 9, 98);   // Commercial Connector
   addRoad(-56, -66, 9, 98);    // West Downtown Connector
@@ -69,7 +95,7 @@ export function buildMegaCityPeninsula(
   addRoad(148, -66, 9, 98);    // Logistics Connector
   addRoad(212, -38, 11, 230);  // East Airport-Industrial Ave
 
-  // Real GLB Traffic Lights placed at major boulevard intersections
+  // Real GLB Traffic Lights at major boulevard intersections
   tryLoadModelAsset('traffic_light', 6.2, 0.04).then((asset) => {
     if (!asset) return;
     const intersections: [number, number, number][] = [
@@ -89,20 +115,71 @@ export function buildMegaCityPeninsula(
     });
   });
 
-  // 3. Instanced District Architecture (Financial, Residential, Commercial, Industrial)
+  // REAL GLB Glass Skyscrapers across Financial, Commercial & Downtown edges (ultra-light ~0.4 MB each!)
+  const realTowerPlacements: {
+    slot: 'skyscrapers' | 'tower_fins' | 'tower_ribbon';
+    spots: [number, number, number, number][];
+  }[] = [
+    {
+      slot: 'skyscrapers',
+      spots: [
+        [82, -46, 44, 0.1],
+        [114, -76, 48, 0.4],
+        [-78, -42, 34, -0.25],
+        [-132, -88, 28, 0.0],
+      ],
+    },
+    {
+      slot: 'tower_fins',
+      spots: [
+        [98, -52, 52, 0.3],
+        [132, -52, 38, -0.3],
+        [-114, -44, 30, 0.5],
+        [-152, -76, 26, 0.2],
+      ],
+    },
+    {
+      slot: 'tower_ribbon',
+      spots: [
+        [106, -92, 46, -0.15],
+        [76, -84, 36, 0.25],
+        [-84, -84, 32, -0.4],
+      ],
+    },
+  ];
+
+  realTowerPlacements.forEach(({ slot, spots }) => {
+    tryLoadModelAsset(slot, 40, 0).then((asset) => {
+      if (!asset) return;
+      spots.forEach(([x, z, targetH, rotY], i) => {
+        const clone = i === 0 ? asset.root : asset.root.clone(true);
+        const s = targetH / 40;
+        clone.scale.multiplyScalar(s);
+        clone.position.set(x, 0, z);
+        clone.rotation.y = rotY;
+        root.add(clone);
+      });
+    });
+  });
+
+  // REAL GLB Coconut Palm Groves along Beach Club, Marina & Central Park
+  tryLoadModelAsset('palm', 7.2, 0.04).then((asset) => {
+    if (!asset) return;
+    const spots: [number, number, number][] = [
+      [-104, 102, 0.3], [-92, 108, 1.4], [-52, 106, 2.2], [-34, 102, 0.8],
+      [-22, 108, 1.9], [28, 86, 0.5], [48, 86, 1.6], [68, 86, 2.8],
+      [2, 40, 0.2], [30, 40, 1.3], [2, 56, 2.5], [30, 56, 0.7],
+    ];
+    spots.forEach(([x, z, rot], i) => {
+      const clone = i === 0 ? asset.root : asset.root.clone(true);
+      clone.position.set(x, 0.04, z);
+      clone.rotation.y = rot;
+      root.add(clone);
+    });
+  });
+
+  // 3. Instanced Secondary Fill Architecture (Residential, Financial perimeter, Industrial)
   const dummy = new THREE.Object3D();
-  const finTex = createSkyscraperWindowTextures('cyan', bag);
-  const finMat = bag.addMat(
-    new THREE.MeshStandardMaterial({
-      color: '#142033',
-      map: finTex.map,
-      emissiveMap: finTex.emissiveMap,
-      emissive: new THREE.Color('#93c5fd'),
-      emissiveIntensity: 0.72,
-      metalness: 0.85,
-      roughness: 0.18,
-    })
-  );
   const resTex = createSkyscraperWindowTextures('gold', bag);
   const resMat = bag.addMat(
     new THREE.MeshStandardMaterial({
@@ -117,32 +194,15 @@ export function buildMegaCityPeninsula(
   );
   const boxGeo = bag.addGeo(new THREE.BoxGeometry(1, 1, 1));
 
-  // Financial District high-rises (East Midtown)
-  const finInst = new THREE.InstancedMesh(boxGeo, finMat, 24);
+  const resInst = new THREE.InstancedMesh(boxGeo, resMat, 24);
   for (let i = 0; i < 24; i++) {
     const col = i % 6;
     const row = Math.floor(i / 6);
-    const x = 76 + col * 11 + ((i * 3) % 4);
-    const z = -98 + row * 18;
-    const h = 22 + ((i * 11.7) % 34);
-    dummy.position.set(x, h / 2, z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(7.2, h, 7.2);
-    dummy.updateMatrix();
-    finInst.setMatrixAt(i, dummy.matrix);
-  }
-  finInst.instanceMatrix.needsUpdate = true;
-  root.add(finInst);
-
-  // Residential District luxury apartments & villas (North-West)
-  const resInst = new THREE.InstancedMesh(boxGeo, resMat, 28);
-  for (let i = 0; i < 28; i++) {
-    const col = i % 7;
-    const row = Math.floor(i / 7);
-    const x = -182 + col * 13;
+    const x = -182 + col * 14;
     const z = -128 + row * 22;
     const h = 9 + ((i * 5.3) % 18);
     dummy.position.set(x, h / 2, z);
+    dummy.rotation.set(0, 0, 0);
     dummy.scale.set(8.2, h, 7.6);
     dummy.updateMatrix();
     resInst.setMatrixAt(i, dummy.matrix);
@@ -150,7 +210,7 @@ export function buildMegaCityPeninsula(
   resInst.instanceMatrix.needsUpdate = true;
   root.add(resInst);
 
-  // Commercial District shopping mall atrium & retail blocks
+  // Commercial District shopping mall atrium & skylight
   const mall = new THREE.Mesh(
     bag.addGeo(new THREE.BoxGeometry(46, 12, 26)),
     bag.addMat(new THREE.MeshPhysicalMaterial({ color: '#1b2435', metalness: 0.72, roughness: 0.22 }))
@@ -172,8 +232,10 @@ export function buildMegaCityPeninsula(
   mallSkylight.position.set(-96, 12.6, -62);
   root.add(mallSkylight);
 
-  // Industrial & Logistics District — warehouses & shipping containers (North-East)
-  const whMat = bag.addMat(new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.72, metalness: 0.35 }));
+  // Industrial & Logistics District — warehouses & shipping containers
+  const whMat = bag.addMat(
+    new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.72, metalness: 0.35 })
+  );
   for (let i = 0; i < 6; i++) {
     const col = i % 3;
     const row = Math.floor(i / 3);
@@ -192,7 +254,7 @@ export function buildMegaCityPeninsula(
     }
   });
 
-  // 4. Central Public Park (Green sanctuary + reflecting pond + trees)
+  // Central Public Park
   const parkGrass = new THREE.Mesh(
     bag.addGeo(new THREE.BoxGeometry(58, 0.2, 34)),
     bag.addMat(new THREE.MeshStandardMaterial({ color: '#1f5133', roughness: 0.94 }))
@@ -208,7 +270,7 @@ export function buildMegaCityPeninsula(
   pond.position.set(16, 0.16, 48);
   root.add(pond);
 
-  // 5. Beach Club, Open-Air Pub & Animated DJ Stage (South-West Beachfront)
+  // Beach Club, Open-Air Pub & Animated DJ Stage
   const clubDeck = new THREE.Mesh(
     bag.addGeo(new THREE.BoxGeometry(36, 0.6, 18)),
     bag.addMat(new THREE.MeshStandardMaterial({ color: '#6b4f35', roughness: 0.78 }))
@@ -227,7 +289,7 @@ export function buildMegaCityPeninsula(
   djStageLight.position.set(-68, 5.2, 100);
   root.add(djStageLight);
 
-  // 6. Aureon International Airport & Aviation District (East)
+  // Aureon International Airport & Aviation District
   const runway = new THREE.Mesh(
     bag.addGeo(new THREE.PlaneGeometry(18, 128)),
     bag.addMat(new THREE.MeshStandardMaterial({ color: '#181c22', roughness: 0.58 }))
@@ -237,7 +299,6 @@ export function buildMegaCityPeninsula(
   runway.receiveShadow = true;
   root.add(runway);
 
-  // Runway centerline stripes & animated edge beacons
   const stripeMat = bag.addMat(new THREE.MeshBasicMaterial({ color: '#f1f5f9' }));
   for (let z = -20; z <= 92; z += 12) {
     const s = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(0.9, 6)), stripeMat);
@@ -254,7 +315,6 @@ export function buildMegaCityPeninsula(
     });
   }
 
-  // Modern Airport Terminal & ATC Tower
   const terminal = new THREE.Mesh(
     bag.addGeo(new THREE.BoxGeometry(28, 10, 56)),
     bag.addMat(new THREE.MeshPhysicalMaterial({ color: '#1e293b', metalness: 0.78, roughness: 0.2 }))
@@ -279,7 +339,6 @@ export function buildMegaCityPeninsula(
     runwayLightsMat,
     djStageLight,
     update(elapsed: number) {
-      // Subtle animated runway edge beacons & DJ stage warm/violet club pulse
       runwayLightsMat.color.setHex(Math.sin(elapsed * 3.2) > 0 ? 0x38bdf8 : 0xfde68a);
       djStageLight.color.setHSL((elapsed * 0.08) % 1, 0.85, 0.62);
       djStageLight.intensity = 42 + Math.sin(elapsed * 4.5) * 14;

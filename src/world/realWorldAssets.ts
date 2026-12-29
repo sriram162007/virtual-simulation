@@ -153,44 +153,58 @@ export function mountRealWorldAssets(scene: THREE.Scene, _bag: DisposalBag) {
       }
     }
 
-    // 3. Real Parked Sport Bike cleanly on HQ portico (clear of curb edge!)
+    // 3. Real Parked Sport Bike neatly aligned in South Boulevard Westbound curb lane (ZERO overlap!)
     if (installed.includes('bike.glb')) {
       const tpl = await loadTemplate('bike.glb');
       if (tpl && !disposed) {
-        normalizeAndGround(tpl, 1.28, 0.35);
-        tpl.position.x = -14.2;
-        tpl.position.z = 26.6;
-        tpl.rotation.y = 0.65;
+        normalizeAndGround(tpl, 1.28, 0.04);
+        tpl.position.x = -20.0;
+        tpl.position.z = 27.4;
+        tpl.rotation.y = -Math.PI / 2;
         group.add(tpl);
       }
     }
 
-    // 4. Real Electric SUVs parked along Boulevard & Currency Vault
+    // 4. Real Electric SUVs aligned cleanly inside proper Boulevard road lanes (driving straight!)
     if (installed.includes('electric_suv.glb')) {
       const tpl = await loadTemplate('electric_suv.glb');
       if (tpl && !disposed) {
-        normalizeAndGround(tpl, 1.75, 0);
-        tpl.position.x = 6.2;
-        tpl.position.z = 21.5;
-        tpl.rotation.y = -0.35;
+        // Eastbound lane on South Road (z = 30.6, facing +X)
+        normalizeAndGround(tpl, 1.75, 0.04);
+        tpl.position.x = 6.0;
+        tpl.position.z = 30.6;
+        tpl.rotation.y = Math.PI / 2;
         group.add(tpl);
 
+        // Westbound lane on North Road (z = -29.6, facing -X)
         const suv2 = tpl.clone(true);
-        suv2.position.set(-22.5, suv2.position.y, 29.8);
-        suv2.rotation.y = Math.PI * 0.5;
+        suv2.position.set(14.0, suv2.position.y, -29.6);
+        suv2.rotation.y = -Math.PI / 2;
         group.add(suv2);
+
+        // Southbound lane on East Road (x = 32.4, facing +Z)
+        const suv3 = tpl.clone(true);
+        suv3.position.set(32.4, suv3.position.y, 4.0);
+        suv3.rotation.y = 0;
+        group.add(suv3);
       }
     }
 
-    // 5. Real Luxury Executive MPV parked cleanly on flat boulevard asphalt
+    // 5. Real Luxury Executive MPV aligned cleanly in South Road Westbound lane (NO grass/curb overlap!)
     if (installed.includes('luxury_mpv.glb')) {
       const tpl = await loadTemplate('luxury_mpv.glb');
       if (tpl && !disposed) {
-        normalizeAndGround(tpl, 1.85, 0);
-        tpl.position.x = -0.8;
-        tpl.position.z = 29.2;
-        tpl.rotation.y = Math.PI * 0.08;
+        normalizeAndGround(tpl, 1.85, 0.04);
+        tpl.position.x = 19.5;
+        tpl.position.z = 27.4;
+        tpl.rotation.y = -Math.PI / 2;
         group.add(tpl);
+
+        // Second MPV cruising Eastbound on North Road (z = -26.4, facing +X)
+        const mpv2 = tpl.clone(true);
+        mpv2.position.set(-12.0, mpv2.position.y, -26.4);
+        mpv2.rotation.y = Math.PI / 2;
+        group.add(mpv2);
       }
     }
 
@@ -265,6 +279,124 @@ export function mountRealWorldAssets(scene: THREE.Scene, _bag: DisposalBag) {
         tpl.rotation.y = 0.85;
         group.add(tpl);
       }
+    }
+
+    // 8. REAL Poly Haven CC0 Photorealistic Furniture & Coastal Rocks (Rooftop Club, Pool, Beach!)
+    const loadGltfPath = (path: string): Promise<THREE.Group | null> =>
+      new Promise((resolve) => {
+        loader.load(path, (gltf) => resolve(gltf.scene), undefined, () => resolve(null));
+      });
+
+    const [sofaTpl, tableTpl, chairTpl, rockTpl] = await Promise.all([
+      loadGltfPath('/models/furniture/Sofa_01/Sofa_01.gltf'),
+      loadGltfPath('/models/furniture/CoffeeTable_01/CoffeeTable_01.gltf'),
+      loadGltfPath('/models/furniture/ArmChair_01/ArmChair_01.gltf'),
+      loadGltfPath('/models/furniture/coast_rocks_01/coast_rocks_01.gltf'),
+    ]);
+
+    if (sofaTpl && !disposed) {
+      // Rooftop Club VIP lounge sofas (deckY = 8.16)
+      const s1 = sofaTpl.clone(true);
+      normalizeAndGround(s1, 1.35, 8.16, false);
+      s1.position.x = -33.6;
+      s1.position.z = -17.4;
+      s1.rotation.y = Math.PI;
+      group.add(s1);
+
+      const s2 = sofaTpl.clone(true);
+      normalizeAndGround(s2, 1.35, 8.16, false);
+      s2.position.x = -22.4;
+      s2.position.z = -17.4;
+      s2.rotation.y = Math.PI;
+      group.add(s2);
+
+      // Infinity Pool luxury poolside lounge sofa (terrace y = 0.85)
+      const s3 = sofaTpl.clone(true);
+      normalizeAndGround(s3, 1.25, 0.85, false);
+      s3.position.x = 22.0;
+      s3.position.z = 32.2;
+      s3.rotation.y = Math.PI;
+      group.add(s3);
+    }
+
+    if (tableTpl && !disposed) {
+      const t1 = tableTpl.clone(true);
+      normalizeAndGround(t1, 0.72, 8.16, false);
+      t1.position.x = -33.6;
+      t1.position.z = -19.6;
+      group.add(t1);
+
+      const t2 = tableTpl.clone(true);
+      normalizeAndGround(t2, 0.72, 8.16, false);
+      t2.position.x = -22.4;
+      t2.position.z = -19.6;
+      group.add(t2);
+    }
+
+    if (chairTpl && !disposed) {
+      const c1 = chairTpl.clone(true);
+      normalizeAndGround(c1, 1.25, 8.16, false);
+      c1.position.x = -28.0;
+      c1.position.z = -15.2;
+      c1.rotation.y = Math.PI;
+      group.add(c1);
+
+      // Private Beach boardwalk luxury seating
+      const c2 = chairTpl.clone(true);
+      normalizeAndGround(c2, 1.15, 0.72, false);
+      c2.position.x = -39.0;
+      c2.position.z = 33.6;
+      c2.rotation.y = 0.4;
+      group.add(c2);
+    }
+
+    if (rockTpl && !disposed) {
+      const rockSpots: [number, number, number, number][] = [
+        [-47.5, 42.0, 2.2, 0.4],
+        [-20.5, 41.5, 1.9, 1.8],
+        [-45.0, 35.0, 1.6, 2.6],
+      ];
+      rockSpots.forEach(([x, z, h, rotY]) => {
+        const r = rockTpl.clone(true);
+        normalizeAndGround(r, h, -0.15, false);
+        r.position.x = x;
+        r.position.z = z;
+        r.rotation.y = rotY;
+        group.add(r);
+      });
+    }
+
+    // 9. REAL Khronos Luxury Pack (purple & gold velvet/damask!) — Shameer's Royal Signature
+    const [velvetSofaTpl, purpleGoldChairTpl] = await Promise.all([
+      loadGltfPath('/models/luxury/luxury_pack/GlamVelvetSofa.glb'),
+      loadGltfPath('/models/luxury/luxury_pack/ChairDamaskPurplegold.glb'),
+    ]);
+
+    if (velvetSofaTpl && !disposed) {
+      // Rooftop Club center VIP sofa
+      const vs1 = velvetSofaTpl.clone(true);
+      normalizeAndGround(vs1, 1.28, 8.16, false);
+      vs1.position.x = -28.0;
+      vs1.position.z = -17.2;
+      vs1.rotation.y = Math.PI;
+      group.add(vs1);
+    }
+
+    if (purpleGoldChairTpl && !disposed) {
+      // Matching purple & gold sovereign chairs flanking the ZCloud HQ marble lobby entry!
+      const pc1 = purpleGoldChairTpl.clone(true);
+      normalizeAndGround(pc1, 1.38, 0.35, false);
+      pc1.position.x = -14.8;
+      pc1.position.z = 23.0;
+      pc1.rotation.y = 0.55;
+      group.add(pc1);
+
+      const pc2 = purpleGoldChairTpl.clone(true);
+      normalizeAndGround(pc2, 1.38, 0.35, false);
+      pc2.position.x = -5.2;
+      pc2.position.z = 23.0;
+      pc2.rotation.y = -0.55;
+      group.add(pc2);
     }
   });
 

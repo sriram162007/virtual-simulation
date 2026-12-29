@@ -293,10 +293,18 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
-    controls.minDistance = 4.2;
+    controls.dampingFactor = 0.08;
+    controls.rotateSpeed = 0.85;
+    controls.zoomSpeed = 1.15;
+    controls.panSpeed = 0.9;
+    controls.screenSpacePanning = true;
+    controls.minDistance = 3.2;
     controls.maxDistance = 420;
-    controls.maxPolarAngle = Math.PI / 2.04;
+    controls.maxPolarAngle = Math.PI / 2.02;
+    controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
     controls.target.set(0, 26, -8);
     controls.addEventListener('start', () => {
       lerpActiveRef.current = false;
@@ -513,7 +521,7 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
               : 'w-full h-full'
           }`}
         >
-          <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+          <div ref={containerRef} className="w-full h-full touch-none cursor-grab active:cursor-grabbing" />
           {loading && (
             <div className="absolute inset-0 z-30 bg-[#050810] flex flex-col items-center justify-center gap-3">
               <div className="w-10 h-10 rounded-full border-2 border-amber-400/30 border-t-amber-400 animate-spin" />
@@ -766,9 +774,9 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
             </div>
           )}
 
-          {/* Mobile Touch D-Pad (shown when Follow Shameer is active on small/touch viewports) */}
-          {engineMode === '3d' && followShameer && (
-            <div className="fixed bottom-24 left-4 z-30 grid grid-cols-3 gap-1 sm:hidden">
+          {/* Mobile Touch D-Pad (shown on phones when walking Shameer OR driving!) */}
+          {engineMode === '3d' && (followShameer || driving) && (
+            <div className="fixed bottom-28 left-3 z-30 grid grid-cols-3 gap-1.5 sm:hidden touch-none">
               <div />
               <button
                 onPointerDown={() => (touchDirRef.current.y = 1)}

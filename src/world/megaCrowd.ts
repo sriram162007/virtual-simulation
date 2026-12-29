@@ -1,13 +1,18 @@
 import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { PEDESTRIAN_PATHS } from './megaCityLayout';
-import { tryLoadModelAsset, bindCharacterAnimations, type CharacterAnimationController } from './modelLoader';
+import {
+  tryLoadModelAsset,
+  bindCharacterAnimations,
+  type CharacterAnimationController,
+} from './modelLoader';
 
 interface CrowdWalker {
   obj: THREE.Object3D;
   curve: THREE.CatmullRomCurve3;
   t: number;
   speed: number;
-  anim?: CharacterAnimationController | null;
+  anim: CharacterAnimationController | null;
 }
 
 export interface MegaCrowdSystem {
@@ -16,11 +21,13 @@ export interface MegaCrowdSystem {
 }
 
 /**
- * Living 3D Pedestrian Crowd System using the REAL installed human GLB models:
- * - npc_exec_man.glb
- * - npc_exec_woman.glb
- * - npc_pilot.glb
- * Walkers respect sidewalks, beach promenade, marina piers, and Central Park paths.
+ * Living 3D Pedestrian Crowd System using ALL 3 REAL rigged human GLB models:
+ * - npc_exec_man.glb   (SKIN=1, anims=['idle','run','talk','walk'])
+ * - npc_exec_woman.glb (SKIN=1, anims=['idle','run','talk','walk'])
+ * - npc_pilot.glb      (SKIN=1, anims=['idle','run','talk','walk'])
+ *
+ * Uses SkeletonUtils.clone() so EVERY pedestrian instance plays its own real
+ * skeletal `walk` animation instead of freezing/sliding!
  */
 export function buildMegaCrowd(scene: THREE.Scene): MegaCrowdSystem {
   const group = new THREE.Group();
@@ -34,28 +41,32 @@ export function buildMegaCrowd(scene: THREE.Scene): MegaCrowdSystem {
   let disposed = false;
 
   const spawn = async () => {
-    const slots: ('npc_exec_man' | 'npc_exec_woman' | 'npc_pilot')[] = [
-      'npc_exec_man',
-      'npc_exec_woman',
-      'npc_pilot',
+    const specs: {
+      slot: 'npc_exec_man' | 'npc_exec_woman' | 'npc_pilot';
+      count: number;
+      preferredCurves: number[];
+      height: number;
+    }[] = [
+      { slot: 'npc_exec_man', count: 4, preferredCurves: [0, 2, 3, 0], height: 1.78 },
+      { slot: 'npc_exec_woman', count: 4, preferredCurves: [1, 0, 2, 1], height: 1.7 },
+      { slot: 'npc_pilot', count: 2, preferredCurves: [2, 3], height: 1.8 },
     ];
 
-    for (let s = 0; s < slots.length; s++) {
-      const asset = await tryLoadModelAsset(slots[s], 1.78, 0.08);
+    for (const sp of specs) {
+      const asset = await tryLoadModelAsset(sp.slot, sp.height, 0.08);
       if (!asset || disposed) continue;
 
-      const perModel = slots[s] === 'npc_pilot' ? 2 : 3;
-      for (let i = 0; i < perModel; i++) {
-        const clone = i === 0 ? asset.root : asset.root.clone(true);
-        const curveIdx = (s + i) % curves.length;
-        const anim = i === 0 ? bindCharacterAnimations(clone, asset.animations) : null;
+      for (let i = 0; i < sp.count; i++) {
+        const instance = i === 0 ? asset.root : cloneSkinned(asset.root);
+        const anim = bindCharacterAnimations(instance, asset.animations);
         anim?.setWalking(true);
-        group.add(clone);
+        const curveIdx = sp.preferredCurves[i % sp.preferredCurves.length];
+        group.add(instance);
         walkers.push({
-          obj: clone,
+          obj: instance,
           curve: curves[curveIdx],
-          t: (i * 0.31 + s * 0.14) % 1,
-          speed: 0.016 + (i % 3) * 0.004,
+          t: (i * 0.23 + curveIdx * 0.17) % 1,
+          speed: 0.014 + (i % 3) * 0.004,
           anim,
         });
       }
