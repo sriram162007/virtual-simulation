@@ -24,8 +24,8 @@ export const DIRECTOR_BEATS: DirectorBeat[] = [
     startSec: 0,
     endSec: 4,
     label: 'Virex Bay · Amethyst Spire',
-    position: new THREE.Vector3(64, 42, 116),
-    target: new THREE.Vector3(0, 26, -8),
+    position: new THREE.Vector3(6, 36, 98),
+    target: new THREE.Vector3(0, 24, -10),
   },
   {
     startSec: 4,
@@ -60,8 +60,8 @@ export const DIRECTOR_BEATS: DirectorBeat[] = [
     startSec: 25,
     endSec: 30,
     label: 'Sovereign Republic of Aureon',
-    position: new THREE.Vector3(-68, 50, 108),
-    target: new THREE.Vector3(0, 24, -6),
+    position: new THREE.Vector3(-44, 42, 110),
+    target: new THREE.Vector3(0, 24, -10),
   },
 ];
 

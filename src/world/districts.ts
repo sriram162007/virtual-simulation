@@ -73,9 +73,9 @@ export function buildDistrictsAndCoast(
     textureHeight: 256,
     waterNormals,
     sunDirection: new THREE.Vector3(0.55, 0.35, -0.75).normalize(),
-    sunColor: 0xffd2a0,
-    waterColor: 0x07263d,
-    distortionScale: 1.0,
+    sunColor: 0xffc09c,
+    waterColor: 0x0a1e33,
+    distortionScale: 0.65,
     fog: true,
   });
   water.rotation.x = -Math.PI / 2;
@@ -294,28 +294,103 @@ export function buildDistrictsAndCoast(
     // Plan 1: Procedural black/yellow cylinders disabled so ONLY cohesive real GLB skyscrapers render!
   });
 
-  // 5. Elevated Executive Helipad Tower + Curved Helicopter at (28, 0, -6)
+  // Flanking left & right glass skylines OUTSIDE the central spire silhouette (keeps ocean sunset open!)
+  const flankingClusters: { cx: number; cz: number; count: number; spread: number; minH: number; maxH: number; variant: 'obsidian' | 'cyan' | 'gold' | 'violet'; ledColor: string }[] = [
+    { cx: -68, cz: -14, count: 6, spread: 14, minH: 18, maxH: 38, variant: 'obsidian', ledColor: '#f5d08a' },
+    { cx: 70, cz: -12, count: 6, spread: 14, minH: 20, maxH: 42, variant: 'gold', ledColor: '#f5d08a' },
+  ];
+  flankingClusters.forEach((dc, dIdx) => {
+    const tex = createSkyscraperWindowTextures(dc.variant, bag);
+    const mat = bag.addMat(
+      new THREE.MeshStandardMaterial({
+        color: '#1b2434',
+        map: tex.map,
+        emissiveMap: tex.emissiveMap,
+        emissive: new THREE.Color('#ffe5c4'),
+        emissiveIntensity: 0.72,
+        metalness: 0.85,
+        roughness: 0.18,
+      })
+    );
+    districtTowerMats.push(mat);
+    const baseInst = new THREE.InstancedMesh(dIdx === 0 ? boxGeo : octGeo, mat, dc.count);
+    const crownInst = new THREE.InstancedMesh(boxGeo, darkRoofMat, dc.count);
+    baseInst.castShadow = true;
+    baseInst.receiveShadow = true;
+    for (let i = 0; i < dc.count; i++) {
+      const x = dc.cx + (i - (dc.count - 1) / 2) * 8.5;
+      const z = dc.cz + ((i % 2) * 2 - 1) * 7.5;
+      const w = 6.2 + (i % 3) * 1.6;
+      const d = 6.2 + ((i + 1) % 3) * 1.4;
+      const h = dc.minH + ((i * 5.7) % (dc.maxH - dc.minH));
+      dummy.position.set(x, h / 2, z);
+      dummy.rotation.set(0, ((i % 3) - 1) * 0.12, 0);
+      dummy.scale.set(w, h, d);
+      dummy.updateMatrix();
+      baseInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(x, h + 1.1, z);
+      dummy.scale.set(w * 0.68, 2.2, d * 0.68);
+      dummy.updateMatrix();
+      crownInst.setMatrixAt(i, dummy.matrix);
+    }
+    baseInst.instanceMatrix.needsUpdate = true;
+    crownInst.instanceMatrix.needsUpdate = true;
+    scene.add(baseInst, crownInst);
+  });
+
+  // 5. Elevated Executive Helipad Tower with Flared Saucer Deck + Curved Helicopter at (28, 0, -6)
+  const heliTex = createSkyscraperWindowTextures('cyan', bag);
   const heliTowerMat = bag.addMat(
-    new THREE.MeshStandardMaterial({ color: '#101725', metalness: 0.85, roughness: 0.2 })
+    new THREE.MeshStandardMaterial({
+      color: '#132033',
+      map: heliTex.map,
+      emissiveMap: heliTex.emissiveMap,
+      emissive: new THREE.Color('#ffdca8'),
+      emissiveIntensity: 0.72,
+      metalness: 0.88,
+      roughness: 0.16,
+    })
   );
-  const heliTower = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(4.2, 5.5, 21, 16)), heliTowerMat);
-  heliTower.position.set(28, 10.5, -6);
+  const heliTower = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(4.4, 5.2, 20.4, 24)), heliTowerMat);
+  heliTower.position.set(28, 10.2, -6);
   heliTower.castShadow = true;
   scene.add(heliTower);
 
-  const heliPad = new THREE.Mesh(
-    bag.addGeo(new THREE.CylinderGeometry(7.0, 6.4, 0.9, 32)),
-    bag.addMat(new THREE.MeshStandardMaterial({ color: '#1b2230', roughness: 0.5 }))
+  // Flared metallic saucer under-belly + landing deck
+  const saucerSkirt = new THREE.Mesh(
+    bag.addGeo(new THREE.CylinderGeometry(8.1, 4.45, 1.8, 32)),
+    bag.addMat(new THREE.MeshStandardMaterial({ color: '#c4ccd6', metalness: 0.88, roughness: 0.22 }))
   );
-  heliPad.position.set(28, 21.4, -6);
+  saucerSkirt.position.set(28, 20.2, -6);
+  scene.add(saucerSkirt);
+
+  const heliPad = new THREE.Mesh(
+    bag.addGeo(new THREE.CylinderGeometry(8.1, 7.6, 0.55, 32)),
+    bag.addMat(new THREE.MeshStandardMaterial({ color: '#1b2230', roughness: 0.48 }))
+  );
+  heliPad.position.set(28, 21.35, -6);
   heliPad.receiveShadow = true;
   scene.add(heliPad);
 
-  const heliBeacons = bag.addMat(new THREE.MeshBasicMaterial({ color: '#f5d06f' }));
-  const heliRing = new THREE.Mesh(bag.addGeo(new THREE.TorusGeometry(6.35, 0.14, 10, 48)), heliBeacons);
+  const heliBeacons = bag.addMat(new THREE.MeshBasicMaterial({ color: '#f5d08a' }));
+  const heliRing = new THREE.Mesh(bag.addGeo(new THREE.TorusGeometry(7.35, 0.14, 10, 48)), heliBeacons);
   heliRing.rotation.x = Math.PI / 2;
-  heliRing.position.set(28, 21.9, -6);
+  heliRing.position.set(28, 21.68, -6);
   scene.add(heliRing);
+
+  // Front-right sandy beach cove corner matching the reference waterfront
+  const coveSandTex = bag.addTex(texLoader.load('/textures/sand_diff.jpg'));
+  coveSandTex.colorSpace = THREE.SRGBColorSpace;
+  coveSandTex.wrapS = coveSandTex.wrapT = THREE.RepeatWrapping;
+  coveSandTex.repeat.set(3, 2);
+  const coveSand = new THREE.Mesh(
+    bag.addGeo(new THREE.CylinderGeometry(16, 18, 0.45, 20)),
+    bag.addMat(new THREE.MeshStandardMaterial({ map: coveSandTex, color: '#e3c9a0', roughness: 0.94 }))
+  );
+  coveSand.position.set(42, -0.34, 41);
+  coveSand.receiveShadow = true;
+  scene.add(coveSand);
 
   const { heli, mainRotor: heliRotor, tailRotor: heliTailRotor } = buildCurvedHelicopter(bag);
   heli.position.set(28, 22.05, -6);

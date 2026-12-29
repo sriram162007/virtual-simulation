@@ -40,14 +40,27 @@ export function buildMegaCityPeninsula(
   sandNor.wrapS = sandNor.wrapT = THREE.RepeatWrapping;
   sandNor.repeat.set(10, 4);
 
-  // 1. Expansive Coastal Mainland Terrain (cleanly stops at z=94 so the sandy beach sits strictly SOUTH of the coastal road!)
+  // 1. Sculpted Coastal Bay Mainland (keeps ocean horizon OPEN behind Amethyst Spire x:-75..+75, z<-42!)
   const landMat = bag.addMat(
     new THREE.MeshStandardMaterial({ color: '#1b2330', roughness: 0.82, metalness: 0.1 })
   );
-  const peninsula = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(450, 1.5, 250)), landMat);
-  peninsula.position.set(8, -0.78, -31); // z: -156 .. +94
-  peninsula.receiveShadow = true;
-  root.add(peninsula);
+  // Central south waterfront base (behind/under Virex Bay peninsula, stops at z=-46 so sunset sea opens cleanly!)
+  const southMainland = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(450, 1.5, 140)), landMat);
+  southMainland.position.set(8, -0.78, 24); // z: -46 .. +94
+  southMainland.receiveShadow = true;
+  root.add(southMainland);
+
+  // Far-left coastal wing (Commercial / Residential districts)
+  const westWing = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(142, 1.5, 110)), landMat);
+  westWing.position.set(-146, -0.78, -101); // x: -217 .. -75, z: -156 .. -46
+  westWing.receiveShadow = true;
+  root.add(westWing);
+
+  // Far-right coastal wing (Financial / Industrial districts)
+  const eastWing = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(158, 1.5, 110)), landMat);
+  eastWing.position.set(154, -0.78, -101); // x: +75 .. +233, z: -156 .. -46
+  eastWing.receiveShadow = true;
+  root.add(eastWing);
 
   // Sandy Golden Beach Coastline strictly south of the road (z: 94..138 — zero overlap with peninsula or road!)
   const sandMat = bag.addMat(

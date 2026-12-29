@@ -34,9 +34,9 @@ export const LANDMARK_PRESETS: CameraPreset[] = [
   {
     id: 'overview',
     label: 'Virex Bay',
-    // Full Amethyst Spire crown + beam visible with generous headroom even on short viewports
-    position: [78, 48, 118],
-    target: [0, 26, -8],
+    // Reference-photo coastal framing: full Amethyst Spire floating crystal + ocean horizon + monorail + HQ + Vault
+    position: [6, 36, 98],
+    target: [0, 24, -10],
   },
   {
     id: 'shameer',

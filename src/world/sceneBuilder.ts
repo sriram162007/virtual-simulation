@@ -199,33 +199,34 @@ export function buildAureonWorld(
       monuments.vaultLight.intensity = 52;
       monuments.shameer.keySpot.intensity = 9.5;
     } else {
-      // Twilight (Default) — luminous sapphire blue-hour horizon melting sea into sky
-      skyUniforms['turbidity'].value = 3.8;
-      skyUniforms['rayleigh'].value = 2.4;
-      skyUniforms['mieCoefficient'].value = 0.0038;
-      skyUniforms['mieDirectionalG'].value = 0.8;
-      sunVec.setFromSphericalCoords(1, THREE.MathUtils.degToRad(86.5), THREE.MathUtils.degToRad(142));
+      // Twilight (Default) — pastel rose-gold / peach / slate-violet sunset over calm open bay
+      skyUniforms['turbidity'].value = 6.2;
+      skyUniforms['rayleigh'].value = 3.1;
+      skyUniforms['mieCoefficient'].value = 0.0065;
+      skyUniforms['mieDirectionalG'].value = 0.86;
+      sunVec.setFromSphericalCoords(1, THREE.MathUtils.degToRad(88.2), THREE.MathUtils.degToRad(156));
       skyUniforms['sunPosition'].value.copy(sunVec);
 
-      fog.color.set('#1e2d4a');
-      fog.density = 0.0058;
-      hemi.color.set('#9ec5f8');
-      hemi.groundColor.set('#1e2638');
-      hemi.intensity = 1.15;
-      keyLight.color.set('#ffd0a1');
-      keyLight.intensity = 1.55;
-      keyLight.position.set(78, 56, -48);
-      rimCyan.intensity = 0.9;
-      scene.environmentIntensity = 0.65;
+      fog.color.set('#3b3248');
+      fog.density = 0.0044;
+      hemi.color.set('#c9b5d6');
+      hemi.groundColor.set('#222638');
+      hemi.intensity = 1.18;
+      keyLight.color.set('#ffc4a3');
+      keyLight.intensity = 1.75;
+      keyLight.position.set(82, 46, -68);
+      rimCyan.color.set('#9ec5f8');
+      rimCyan.intensity = 0.72;
+      scene.environmentIntensity = 0.7;
 
-      waterUniforms['sunDirection'].value.set(0.55, 0.22, -0.75).normalize();
-      waterUniforms['sunColor'].value.setHex(0xffbe88);
-      waterUniforms['waterColor'].value.setHex(0x07263d);
+      waterUniforms['sunDirection'].value.copy(sunVec).normalize();
+      waterUniforms['sunColor'].value.setHex(0xffb899);
+      waterUniforms['waterColor'].value.setHex(0x0a1c2e);
 
-      env.districtTowerMats.forEach((m) => (m.emissiveIntensity = 0.85));
-      monuments.spireMat.emissiveIntensity = 0.95;
-      monuments.zcloudGlassMat.emissiveIntensity = 0.9;
-      monuments.spirePointLight.intensity = 120;
+      env.districtTowerMats.forEach((m) => (m.emissiveIntensity = 0.72));
+      monuments.spireMat.emissiveIntensity = 0.92;
+      monuments.zcloudGlassMat.emissiveIntensity = 0.88;
+      monuments.spirePointLight.intensity = 135;
       monuments.flagSpot.intensity = 78;
       monuments.vaultLight.intensity = 42;
       monuments.shameer.keySpot.intensity = 7.5;
@@ -240,7 +241,7 @@ export function buildAureonWorld(
 
     // Amethyst Spire crystal & subtle light beam pulse
     monuments.crystal.rotation.y = elapsed * 0.52;
-    monuments.crystal.position.y = 53.5 + Math.sin(elapsed * 1.35) * 0.7;
+    monuments.crystal.position.y = 55.2 + Math.sin(elapsed * 1.35) * 0.7;
     (monuments.beam.material as THREE.MeshBasicMaterial).opacity =
       0.038 + Math.sin(elapsed * 1.6) * 0.014;
 

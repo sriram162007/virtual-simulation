@@ -27,20 +27,20 @@ export function buildSpireMonorail(
 
   const trackMat = bag.addMat(
     new THREE.MeshStandardMaterial({
-      color: '#1b2434',
-      metalness: 0.85,
+      color: '#c8cdd6',
+      metalness: 0.84,
       roughness: 0.22,
     })
   );
   const goldTrimMat = bag.addMat(
     new THREE.MeshStandardMaterial({
-      color: '#e0b940',
-      metalness: 0.94,
-      roughness: 0.18,
+      color: '#e6c57a',
+      metalness: 0.9,
+      roughness: 0.2,
     })
   );
   const cyanStripMat = bag.addMat(
-    new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+    new THREE.MeshBasicMaterial({ color: '#ffecd1' })
   );
 
   // Main elevated guideway ring
@@ -91,33 +91,41 @@ export function buildSpireMonorail(
     group.add(collar);
   });
 
-  // Two sleek autonomous Aureon Express transit pods
+  // Two sleek 3-car white-glass panoramic Aureon Express monorail trains
   const podBodyMat = bag.addMat(
     new THREE.MeshPhysicalMaterial({
-      color: '#e2e8f0',
-      metalness: 0.72,
-      roughness: 0.18,
-      clearcoat: 0.9,
+      color: '#f8fafc',
+      metalness: 0.58,
+      roughness: 0.16,
+      clearcoat: 0.95,
     })
   );
   const podGlassMat = bag.addMat(
-    new THREE.MeshBasicMaterial({ color: '#7dd3fc' })
+    new THREE.MeshBasicMaterial({ color: '#e0f2fe' })
   );
   const tailMat = bag.addMat(
-    new THREE.MeshBasicMaterial({ color: '#c084fc' })
+    new THREE.MeshBasicMaterial({ color: '#f59e0b' })
   );
 
   const makePod = () => {
     const pod = new THREE.Group();
-    const hull = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(1.15, 1.05, 5.6)), podBodyMat);
-    hull.position.y = 0.78;
-    const glass = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(1.2, 0.42, 4.4)), podGlassMat);
-    glass.position.y = 0.88;
-    const nose = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(1.0, 0.22, 0.18)), cyanStripMat);
-    nose.position.set(0, 0.55, 2.86);
-    const tail = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(1.0, 0.2, 0.18)), tailMat);
-    tail.position.set(0, 0.55, -2.86);
-    pod.add(hull, glass, nose, tail);
+    [-4.3, 0, 4.3].forEach((cz, ci) => {
+      const hull = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(1.18, 1.08, 3.9)), podBodyMat);
+      hull.position.set(0, 0.82, cz);
+      const glass = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(1.24, 0.48, 3.2)), podGlassMat);
+      glass.position.set(0, 0.92, cz);
+      pod.add(hull, glass);
+      if (ci === 2) {
+        const nose = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(1.06, 0.24, 0.18)), cyanStripMat);
+        nose.position.set(0, 0.58, cz + 2.0);
+        pod.add(nose);
+      }
+      if (ci === 0) {
+        const tail = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(1.06, 0.22, 0.18)), tailMat);
+        tail.position.set(0, 0.58, cz - 2.0);
+        pod.add(tail);
+      }
+    });
     return pod;
   };
 

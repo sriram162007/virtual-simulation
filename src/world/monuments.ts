@@ -48,6 +48,9 @@ export function buildMonuments(scene: THREE.Scene, bag: DisposalBag): AnimatedMo
 
   // ------------------------------------------------------------------
   // 1. AMETHYST SPIRE LANDMARK (CENTERPIECE) at (0, 0, -12)
+  // Matches reference silhouette: concentric glowing podium rings,
+  // tapered dark-slate octagonal shaft, 4 tall separated gold wing fins,
+  // and floating faceted violet amethyst crystal with soft vertical glow.
   // ------------------------------------------------------------------
   const spireGroup = new THREE.Group();
   spireGroup.position.set(0, 0, -12);
@@ -56,94 +59,123 @@ export function buildMonuments(scene: THREE.Scene, bag: DisposalBag): AnimatedMo
   const spireTex = createSkyscraperWindowTextures('violet', bag);
   const spireMat = bag.addMat(
     new THREE.MeshStandardMaterial({
-      color: '#171329',
+      color: '#1b1d2e',
       map: spireTex.map,
       emissiveMap: spireTex.emissiveMap,
-      emissive: new THREE.Color('#d8b4fe'),
-      emissiveIntensity: 0.95,
-      metalness: 0.88,
-      roughness: 0.14,
+      emissive: new THREE.Color('#c8b6ff'),
+      emissiveIntensity: 0.92,
+      metalness: 0.86,
+      roughness: 0.16,
     })
   );
 
-  // Stepped podium
-  const podBase = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(9.2, 11.2, 2.2, 16)), obsidianMat);
-  podBase.position.y = 1.1;
+  // Concentric stepped marble podium with warm gold & cool cyan rings
+  const podBase = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(10.6, 12.2, 1.4, 32)), obsidianMat);
+  podBase.position.y = 0.7;
   podBase.receiveShadow = true;
   podBase.castShadow = true;
   spireGroup.add(podBase);
 
-  const podMid = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(7.2, 8.8, 2.4, 12)), spireMat);
-  podMid.position.y = 3.2;
+  const podMid = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(8.6, 10.0, 1.8, 24)), spireMat);
+  podMid.position.y = 2.3;
   spireGroup.add(podMid);
 
-  // Thin cyan podium ring accent
-  const podRing = new THREE.Mesh(
-    bag.addGeo(new THREE.TorusGeometry(9.3, 0.12, 8, 48)),
-    bag.addMat(new THREE.MeshBasicMaterial({ color: '#22d3ee' }))
+  const podUpper = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(6.8, 8.0, 1.6, 16)), obsidianMat);
+  podUpper.position.y = 4.0;
+  spireGroup.add(podUpper);
+
+  const podRingOuter = new THREE.Mesh(
+    bag.addGeo(new THREE.TorusGeometry(10.75, 0.14, 8, 56)),
+    bag.addMat(new THREE.MeshBasicMaterial({ color: '#f5d08a' }))
   );
-  podRing.rotation.x = Math.PI / 2;
-  podRing.position.y = 2.22;
-  spireGroup.add(podRing);
+  podRingOuter.rotation.x = Math.PI / 2;
+  podRingOuter.position.y = 1.42;
+  spireGroup.add(podRingOuter);
 
-  // Lower tapered glass shaft + upper setback spire
-  const shaftLower = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(3.8, 6.2, 26, 8)), spireMat);
-  shaftLower.position.y = 16.2;
-  shaftLower.castShadow = true;
-  shaftLower.receiveShadow = true;
-  spireGroup.add(shaftLower);
+  const podRingInner = new THREE.Mesh(
+    bag.addGeo(new THREE.TorusGeometry(8.75, 0.12, 8, 48)),
+    bag.addMat(new THREE.MeshBasicMaterial({ color: '#38bdf8' }))
+  );
+  podRingInner.rotation.x = Math.PI / 2;
+  podRingInner.position.y = 3.22;
+  spireGroup.add(podRingInner);
 
-  const shaftUpper = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(1.85, 3.6, 18, 8)), spireMat);
-  shaftUpper.position.y = 37.5;
-  shaftUpper.castShadow = true;
-  spireGroup.add(shaftUpper);
+  // Continuous sleek tapered octagonal glass shaft
+  const shaftMain = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(3.2, 6.4, 42, 8)), spireMat);
+  shaftMain.position.y = 25.4;
+  shaftMain.castShadow = true;
+  shaftMain.receiveShadow = true;
+  spireGroup.add(shaftMain);
 
-  // Sleek vertical architectural gold/cyan ribs
+  // Subtle horizontal champagne-gold band accents along the taper
+  [12, 20, 28, 36, 43].forEach((by) => {
+    const frac = (by - 4.4) / 42;
+    const r = THREE.MathUtils.lerp(6.4, 3.2, frac) + 0.12;
+    const band = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(r, r + 0.06, 0.28, 8)), goldMat);
+    band.position.y = by;
+    spireGroup.add(band);
+  });
+
+  // 4 tall separated champagne-gold wing fins framing the floating crystal gap
+  const wingGeo = bag.addGeo(new THREE.BoxGeometry(0.46, 43.5, 1.85));
   for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2;
-    const rib = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(0.32, 42, 1.35)), goldMat);
-    rib.position.set(Math.cos(a) * 4.1, 24.5, Math.sin(a) * 4.1);
-    rib.rotation.y = -a + Math.PI / 2;
-    spireGroup.add(rib);
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const wingGroup = new THREE.Group();
+    wingGroup.rotation.y = -a;
+    const fin = new THREE.Mesh(wingGeo, goldMat);
+    fin.position.set(4.55, 29.8, 0);
+    fin.rotation.z = 0.045;
+    fin.castShadow = true;
+    wingGroup.add(fin);
+    spireGroup.add(wingGroup);
   }
 
-  // Luminous collar crown
-  const collar = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(2.6, 2.1, 1.2, 8)), goldMat);
+  // Sculpted glowing crown collar ring
+  const collar = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(3.35, 2.95, 1.35, 12)), goldMat);
   collar.position.y = 46.8;
   spireGroup.add(collar);
 
+  const collarGlow = new THREE.Mesh(
+    bag.addGeo(new THREE.TorusGeometry(2.65, 0.14, 8, 32)),
+    bag.addMat(new THREE.MeshBasicMaterial({ color: '#c084fc' }))
+  );
+  collarGlow.rotation.x = Math.PI / 2;
+  collarGlow.position.y = 47.6;
+  spireGroup.add(collarGlow);
+
+  // Floating faceted violet amethyst crystal (clearly hovering above the collar)
   const crystalMat = bag.addMat(
     new THREE.MeshPhysicalMaterial({
-      color: '#c997ff',
-      emissive: '#9333ea',
-      emissiveIntensity: 2.0,
-      metalness: 0.22,
-      roughness: 0.06,
+      color: '#d8b4fe',
+      emissive: '#a855f7',
+      emissiveIntensity: 2.25,
+      metalness: 0.18,
+      roughness: 0.05,
       clearcoat: 1.0,
     })
   );
-  const crystal = new THREE.Mesh(bag.addGeo(new THREE.OctahedronGeometry(3.15, 0)), crystalMat);
-  crystal.scale.set(0.84, 1.95, 0.84);
-  crystal.position.y = 53.5;
+  const crystal = new THREE.Mesh(bag.addGeo(new THREE.OctahedronGeometry(3.2, 0)), crystalMat);
+  crystal.scale.set(0.8, 1.95, 0.8);
+  crystal.position.y = 55.2;
   spireGroup.add(crystal);
 
-  // Refined architectural amethyst light shaft (subtle luxury glow — no giant purple cone!)
+  // Soft narrow luxury light shaft rising from the floating crystal
   const beamMat = bag.addMat(
     new THREE.MeshBasicMaterial({
-      color: '#a855f7',
+      color: '#c084fc',
       transparent: true,
-      opacity: 0.048,
+      opacity: 0.055,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     })
   );
-  const beam = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(0.18, 1.45, 34, 16, 1, true)), beamMat);
-  beam.position.y = 69;
+  const beam = new THREE.Mesh(bag.addGeo(new THREE.CylinderGeometry(0.14, 1.3, 28, 16, 1, true)), beamMat);
+  beam.position.y = 69.5;
   spireGroup.add(beam);
 
-  const spirePointLight = new THREE.PointLight('#a855f7', 125, 76, 1.4);
-  spirePointLight.position.set(0, 53.5, 0);
+  const spirePointLight = new THREE.PointLight('#c084fc', 135, 80, 1.4);
+  spirePointLight.position.set(0, 55.2, 0);
   spireGroup.add(spirePointLight);
 
   // ------------------------------------------------------------------
