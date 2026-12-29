@@ -9,8 +9,10 @@ import {
   Activity,
   Camera,
   Car,
+  Clock,
   EyeOff,
   Footprints,
+  Gamepad2,
   Home,
   Lock,
   Maximize2,
@@ -87,6 +89,9 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
   const [trafficDensity, setTrafficDensity] = useState<'low' | 'med' | 'high'>('med');
   const [playerMapPos, setPlayerMapPos] = useState({ x: -11, z: 28 });
   const [insideMansion, setInsideMansion] = useState(false);
+  const [showExploreControls, setShowExploreControls] = useState(false);
+  const [autoCycle, setAutoCycle] = useState(false);
+  const [cityMinutes, setCityMinutes] = useState(18 * 60 + 40); // Start at luminous Twilight 18:40
   const [vaultOpen, setVaultOpen] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -97,11 +102,49 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
 
   useEffect(() => subscribeAssetStatus(setAssetStatus), []);
 
+  // Live ticking Aureon city clock + optional smooth Auto Day → Golden → Twilight → Night cycle
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setCityMinutes((prev) => {
+        const step = autoCycle ? 12 : 1;
+        const next = (prev + step) % (24 * 60);
+        if (autoCycle) {
+          const hour = next / 60;
+          const nextMood: LightingMood =
+            hour >= 6 && hour < 16
+              ? 'daylight'
+              : hour >= 16 && hour < 18.2
+              ? 'golden'
+              : hour >= 18.2 && hour < 20.5
+              ? 'twilight'
+              : 'night';
+          setMood((cur) => {
+            if (cur !== nextMood) {
+              worldRef.current?.applyMood(nextMood);
+            }
+            return nextMood;
+          });
+        }
+        return next;
+      });
+    }, autoCycle ? 900 : 4000);
+    return () => window.clearInterval(id);
+  }, [autoCycle]);
+
+  const formattedCityTime = `${String(Math.floor(cityMinutes / 60)).padStart(2, '0')}:${String(
+    cityMinutes % 60
+  ).padStart(2, '0')}`;
+  const loadedRealCount = Object.values(assetStatus.models).filter((s) => s === 'loaded').length;
+  const activeLandmarkLabel =
+    LANDMARK_PRESETS.find((p) => p.id === activeLandmark)?.label ?? 'Virex Bay';
+
   const flyToLandmark = (id: LandmarkId) => {
     const preset = LANDMARK_PRESETS.find((p) => p.id === id);
     if (!preset) return;
     directorActiveRef.current = false;
     setDirectorPlaying(false);
+    setInsideMansion(false);
+    worldRef.current?.setMansionInteriorVisible(false);
     setActiveLandmark(id);
 
     if (id === 'shameer' && worldRef.current) {
@@ -195,6 +238,7 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
     drivingRef.current = false;
     setDriving(false);
     setInsideMansion(true);
+    worldRef.current?.setMansionInteriorVisible(true);
     const room = MANSION_ROOMS.find((r) => r.id === roomId) ?? MANSION_ROOMS[0];
     lerpPosRef.current.set(...room.cameraPos);
     lerpTargetRef.current.set(...room.cameraTarget);
@@ -577,6 +621,7 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
           <button
             onClick={() => {
               setInsideMansion(false);
+              worldRef.current?.setMansionInteriorVisible(false);
               flyToLandmark('estate');
             }}
             className="px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-300 hover:text-white cursor-pointer"
@@ -603,8 +648,12 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
                     SHAMEERVERSE
                   </span>
                 </div>
-                <div className="text-[10px] text-slate-300 leading-tight mt-0.5">
-                  Aureon · Virex Bay · <span className="text-cyan-300">◈ 1,000</span>
+                <div className="text-[10px] text-slate-300 leading-tight mt-0.5 flex items-center gap-1.5">
+                  <span>{activeLandmarkLabel}</span>
+                  <span className="text-slate-600">·</span>
+                  <span className="text-cyan-300 font-mono-num">{formattedCityTime}</span>
+                  <span className="text-slate-600">·</span>
+                  <span className="text-emerald-300 font-mono-num">{loadedRealCount} GLBs</span>
                 </div>
               </div>
             </div>
@@ -632,6 +681,19 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
                       );
                     })}
                   </div>
+
+                  <button
+                    onClick={() => setAutoCycle((v) => !v)}
+                    title="Auto-cycle city time: Day → Golden → Twilight → Night"
+                    className={`px-2 py-1.5 rounded-xl backdrop-blur-xl border text-[10px] font-mono-num flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
+                      autoCycle
+                        ? 'bg-amber-400/20 border-amber-400/50 text-amber-200'
+                        : 'bg-[#070b14]/82 border-white/10 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <Clock className="w-3 h-3 shrink-0" />
+                    <span className="hidden xl:inline">{autoCycle ? 'Auto Cycle' : formattedCityTime}</span>
+                  </button>
 
                   <button
                     onClick={cycleQuality}
@@ -868,21 +930,8 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
                 </button>
 
                 <button
-                  onClick={toggleDriving}
-                  title="Drive Hypercar across the Mega City (Press F)"
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-all ${
-                    driving
-                      ? 'bg-cyan-500/30 text-cyan-100 border-cyan-400'
-                      : 'bg-[#0b101b] text-cyan-200 border-white/20 hover:border-cyan-400'
-                  }`}
-                >
-                  <Car className="w-3.5 h-3.5" />
-                  {driving ? `Exit Car (${speedKmh} km/h)` : 'Drive (F)'}
-                </button>
-
-                <button
                   onClick={() => enterMansionRoom('living')}
-                  title="Explore Shameer's Mansion Interiors (Press M)"
+                  title="Explore Shameer's Real GLB Mansion Interiors (Press M)"
                   className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-all ${
                     insideMansion
                       ? 'bg-amber-400/25 text-amber-100 border-amber-400'
@@ -890,21 +939,51 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
                   }`}
                 >
                   <Home className="w-3.5 h-3.5" />
-                  Mansion (M)
+                  Mansion
                 </button>
 
                 <button
-                  onClick={toggleFollowShameer}
-                  title="Walk Shameer around Virex Bay using WASD / Arrow keys"
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-all ${
-                    followShameer
-                      ? 'bg-purple-500/30 text-purple-100 border-purple-400/60 shadow-[0_0_16px_rgba(168,85,247,0.3)]'
-                      : 'bg-[#070b14]/82 text-slate-200 border-white/15 hover:border-purple-400/40'
+                  onClick={() => setShowExploreControls((v) => !v)}
+                  title="Show optional manual Drive / Walk controls"
+                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-all ${
+                    showExploreControls || driving || followShameer
+                      ? 'bg-purple-500/25 text-purple-100 border-purple-400/50'
+                      : 'bg-[#070b14]/82 text-slate-300 border-white/15 hover:text-white'
                   }`}
                 >
-                  <Footprints className="w-3.5 h-3.5" />
-                  {followShameer ? 'WASD Walk ON' : 'Follow Shameer'}
+                  <Gamepad2 className="w-3.5 h-3.5" />
+                  Controls
                 </button>
+
+                {(showExploreControls || driving || followShameer) && (
+                  <>
+                    <button
+                      onClick={toggleDriving}
+                      title="Drive Hypercar across the Mega City (Press F)"
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-all ${
+                        driving
+                          ? 'bg-cyan-500/30 text-cyan-100 border-cyan-400'
+                          : 'bg-[#0b101b] text-cyan-200 border-white/20 hover:border-cyan-400'
+                      }`}
+                    >
+                      <Car className="w-3.5 h-3.5" />
+                      {driving ? `Exit Car (${speedKmh} km/h)` : 'Drive (F)'}
+                    </button>
+
+                    <button
+                      onClick={toggleFollowShameer}
+                      title="Walk Shameer around Virex Bay using WASD / Arrow keys"
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-all ${
+                        followShameer
+                          ? 'bg-purple-500/30 text-purple-100 border-purple-400/60 shadow-[0_0_16px_rgba(168,85,247,0.3)]'
+                          : 'bg-[#070b14]/82 text-slate-200 border-white/15 hover:border-purple-400/40'
+                      }`}
+                    >
+                      <Footprints className="w-3.5 h-3.5" />
+                      {followShameer ? 'WASD Walk ON' : 'Follow Shameer'}
+                    </button>
+                  </>
+                )}
 
                 <div className="flex items-center flex-nowrap gap-1 overflow-x-auto max-w-full rounded-xl bg-[#070b14]/82 backdrop-blur-xl border border-white/10 p-1">
                   {LANDMARK_PRESETS.map((p) => {

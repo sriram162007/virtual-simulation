@@ -95,6 +95,27 @@ export function buildMegaCityPeninsula(
   addRoad(148, -66, 9, 98);    // Logistics Connector
   addRoad(212, -38, 11, 230);  // East Airport-Industrial Ave
 
+  // Real Blender-optimized Street & Waterfront Promenade Hero Segments (Draco GLB)
+  // Kept to 3 hero segments each to stay crisp & lightweight on integrated GPUs.
+  tryLoadModelAsset('city_avenue', 1.42, 0.04).then((asset) => {
+    if (!asset) return;
+    [-24, 0, 24].forEach((ax, i) => {
+      const seg = i === 0 ? asset.root : asset.root.clone(true);
+      seg.position.set(ax, 0.04, 74);
+      seg.rotation.y = Math.PI / 2;
+      root.add(seg);
+    });
+  });
+
+  tryLoadModelAsset('waterfront_road', 1.16, 0.04).then((asset) => {
+    if (!asset) return;
+    [34, 46, 58].forEach((wx, i) => {
+      const seg = i === 0 ? asset.root : asset.root.clone(true);
+      seg.position.set(wx, 0.04, 86.5);
+      root.add(seg);
+    });
+  });
+
   // Real GLB Traffic Lights at major boulevard intersections
   tryLoadModelAsset('traffic_light', 6.2, 0.04).then((asset) => {
     if (!asset) return;
@@ -270,24 +291,25 @@ export function buildMegaCityPeninsula(
   pond.position.set(16, 0.16, 48);
   root.add(pond);
 
-  // Beach Club, Open-Air Pub & Animated DJ Stage
-  const clubDeck = new THREE.Mesh(
-    bag.addGeo(new THREE.BoxGeometry(36, 0.6, 18)),
-    bag.addMat(new THREE.MeshStandardMaterial({ color: '#6b4f35', roughness: 0.78 }))
-  );
-  clubDeck.position.set(-68, 0.32, 102);
-  root.add(clubDeck);
-
-  const djStage = new THREE.Mesh(
-    bag.addGeo(new THREE.BoxGeometry(11, 4.2, 5)),
-    bag.addMat(new THREE.MeshStandardMaterial({ color: '#12151f', metalness: 0.7, roughness: 0.25 }))
-  );
-  djStage.position.set(-68, 2.5, 95);
-  root.add(djStage);
-
+  // Beach Club, Open-Air Pub, DJ Stage & Real Resort Pool Complex (GLB)
   const djStageLight = new THREE.PointLight('#f59e0b', 55, 38, 1.4);
   djStageLight.position.set(-68, 5.2, 100);
   root.add(djStageLight);
+
+  // Subtle wooden fallback deck removed cleanly once real resort_pool.glb lands
+  const fallbackDeck = new THREE.Mesh(
+    bag.addGeo(new THREE.BoxGeometry(36, 0.4, 18)),
+    bag.addMat(new THREE.MeshStandardMaterial({ color: '#6b4f35', roughness: 0.78 }))
+  );
+  fallbackDeck.position.set(-68, 0.22, 104);
+  root.add(fallbackDeck);
+
+  tryLoadModelAsset('resort_pool', 11.2, 0.05).then((asset) => {
+    if (!asset) return;
+    fallbackDeck.visible = false;
+    asset.root.position.set(-68, asset.root.position.y, 114);
+    root.add(asset.root);
+  });
 
   // Aureon International Airport & Aviation District
   const runway = new THREE.Mesh(

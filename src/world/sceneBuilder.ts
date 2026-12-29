@@ -11,6 +11,7 @@ import { buildMegaTraffic, type MegaTrafficSystem } from './megaTraffic';
 import { buildMegaCrowd, type MegaCrowdSystem } from './megaCrowd';
 import { buildMansionInteriors } from './mansionInterior';
 import { buildDriveableHypercar, type DriveableVehicleRig } from './driveableVehicle';
+import { buildSpireMonorail } from './monorail';
 
 export interface AureonWorldInstance {
   scene: THREE.Scene;
@@ -18,6 +19,7 @@ export interface AureonWorldInstance {
   shameerGroup: THREE.Group;
   hypercar: DriveableVehicleRig;
   setTrafficDensity: (scale: number) => void;
+  setMansionInteriorVisible: (visible: boolean) => void;
   applyMood: (mood: LightingMood) => void;
   setVaultOpen: (open: boolean) => void;
   isVaultOpen: () => boolean;
@@ -76,7 +78,8 @@ export function buildAureonWorld(
   const monuments: AnimatedMonuments = buildMonuments(scene, bag);
   const megaCity: MegaDistrictsRig = buildMegaCityPeninsula(scene, bag);
   buildShameerEstate(scene, bag);
-  buildMansionInteriors(scene, bag);
+  const mansionInteriors = buildMansionInteriors(scene, bag);
+  const monorail = buildSpireMonorail(scene, bag);
   const hypercar = buildDriveableHypercar(scene, bag);
   const megaTraffic: MegaTrafficSystem = buildMegaTraffic(scene, bag);
   const megaCrowd: MegaCrowdSystem = buildMegaCrowd(scene);
@@ -274,6 +277,7 @@ export function buildAureonWorld(
     env.water.material.uniforms['time'].value += dt * 0.55;
 
     // Single unified traffic fleet, rigged walking pedestrians & animated districts (zero duplicate layers!)
+    monorail.update(elapsed);
     megaTraffic.update(dt);
     megaCrowd.update(dt);
     megaCity.update(elapsed);
@@ -302,6 +306,7 @@ export function buildAureonWorld(
     shameerGroup: monuments.shameer.group,
     hypercar,
     setTrafficDensity: (scale: number) => megaTraffic.setDensityScale(scale),
+    setMansionInteriorVisible: (visible: boolean) => mansionInteriors.setVisible(visible),
     applyMood,
     setVaultOpen: (open: boolean) => monuments.vault.setOpen(open),
     isVaultOpen: () => monuments.vault.isOpen(),

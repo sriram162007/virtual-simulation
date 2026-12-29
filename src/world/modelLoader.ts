@@ -19,7 +19,14 @@ export type ModelSlot =
   | 'npc_exec_man'
   | 'npc_exec_woman'
   | 'npc_pilot'
-  | 'traffic_light';
+  | 'traffic_light'
+  | 'city_avenue'
+  | 'waterfront_road'
+  | 'mansion_living_room'
+  | 'mansion_creator_studio'
+  | 'mansion_home_cinema'
+  | 'mansion_master_bedroom'
+  | 'resort_pool';
 
 export const EXPECTED_MODEL_FILES: Record<ModelSlot, string> = {
   shameer: 'shameer.glb',
@@ -37,6 +44,13 @@ export const EXPECTED_MODEL_FILES: Record<ModelSlot, string> = {
   npc_exec_woman: 'npc_exec_woman.glb',
   npc_pilot: 'npc_pilot.glb',
   traffic_light: 'traffic_light.glb',
+  city_avenue: 'city_avenue.glb',
+  waterfront_road: 'waterfront_road.glb',
+  mansion_living_room: 'packs/interiors/mansion_living_room.glb',
+  mansion_creator_studio: 'packs/interiors/mansion_creator_studio.glb',
+  mansion_home_cinema: 'packs/interiors/mansion_home_cinema.glb',
+  mansion_master_bedroom: 'packs/interiors/mansion_master_bedroom.glb',
+  resort_pool: 'luxury/scenes/resort_pool.glb',
 };
 
 export const EXPECTED_HDRI_FILES: Record<LightingMood, string> = {
@@ -91,6 +105,13 @@ const status: AssetStatusSnapshot = {
     npc_exec_woman: 'fallback',
     npc_pilot: 'fallback',
     traffic_light: 'fallback',
+    city_avenue: 'fallback',
+    waterfront_road: 'fallback',
+    mansion_living_room: 'fallback',
+    mansion_creator_studio: 'fallback',
+    mansion_home_cinema: 'fallback',
+    mansion_master_bedroom: 'fallback',
+    resort_pool: 'fallback',
   },
   hdri: {
     daylight: 'fallback',

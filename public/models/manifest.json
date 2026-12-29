@@ -14,6 +14,13 @@
     "npc_exec_man.glb",
     "npc_exec_woman.glb",
     "npc_pilot.glb",
-    "traffic_light.glb"
+    "traffic_light.glb",
+    "city_avenue.glb",
+    "waterfront_road.glb",
+    "packs/interiors/mansion_living_room.glb",
+    "packs/interiors/mansion_creator_studio.glb",
+    "packs/interiors/mansion_home_cinema.glb",
+    "packs/interiors/mansion_master_bedroom.glb",
+    "luxury/scenes/resort_pool.glb"
   ]
 }
