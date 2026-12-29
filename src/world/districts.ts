@@ -340,18 +340,20 @@ export function buildDistrictsAndCoast(
   });
 
   const yachts: THREE.Group[] = [];
-  const yachtSpecs: [number, number, number, number][] = [
-    [-4, 47, 1.05, 0.06],
-    [18, 50, 1.2, -0.05],
-    [36, 47, 0.92, 0.12],
-  ];
-  yachtSpecs.forEach(([yx, yz, scale, rotY]) => {
-    const y = buildLuxuryYacht(bag);
-    y.position.set(yx, -0.22, yz);
-    y.scale.setScalar(scale);
-    y.rotation.y = rotY;
-    scene.add(y);
-    yachts.push(y);
+  // Load REAL Blender-optimized Draco yacht.glb (8.52 MB, stray cameras/lights stripped!)
+  tryLoadModelAsset('yacht', 9.5, -0.55).then((asset) => {
+    if (!asset) return;
+    const spots: [number, number, number][] = [
+      [24, 54, 0.25],
+      [48, 58, -0.18],
+    ];
+    spots.forEach(([yx, yz, rotY], i) => {
+      const y = i === 0 ? asset.root : asset.root.clone(true);
+      y.position.set(yx, -0.55, yz);
+      y.rotation.y = rotY;
+      scene.add(y);
+      yachts.push(y);
+    });
   });
 
   // 7. Sculpted Multi-Part Coastal Palm Trees with Stone Planters (keep ZCloud HQ & Shameer sightline clean!)
@@ -596,39 +598,4 @@ function buildCurvedHelicopter(bag: DisposalBag): {
   heli.add(tailRotor);
 
   return { heli, mainRotor, tailRotor };
-}
-
-function buildLuxuryYacht(bag: DisposalBag): THREE.Group {
-  const g = new THREE.Group();
-  const whiteMat = bag.addMat(
-    new THREE.MeshPhysicalMaterial({ color: '#f1f5f9', metalness: 0.22, roughness: 0.18, clearcoat: 0.8 })
-  );
-  const deckMat = bag.addMat(new THREE.MeshStandardMaterial({ color: '#946840', roughness: 0.68 }));
-  const glassMat = bag.addMat(
-    new THREE.MeshPhysicalMaterial({ color: '#0d2238', metalness: 0.92, roughness: 0.08 })
-  );
-  const lightMat = bag.addMat(new THREE.MeshBasicMaterial({ color: '#ffe8a3' }));
-
-  const hull = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(4.2, 1.45, 13.5)), whiteMat);
-  hull.position.y = 0.72;
-  hull.castShadow = true;
-  g.add(hull);
-
-  const deck = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(3.9, 0.14, 12.6)), deckMat);
-  deck.position.y = 1.48;
-  g.add(deck);
-
-  const cabin = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(3.2, 1.4, 6.8)), whiteMat);
-  cabin.position.set(0, 2.2, -0.5);
-  g.add(cabin);
-
-  const win = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(3.32, 0.45, 5.2)), glassMat);
-  win.position.set(0, 2.25, -0.5);
-  g.add(win);
-
-  const strip = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(3.98, 0.09, 10.2)), lightMat);
-  strip.position.set(0, 1.56, 0);
-  g.add(strip);
-
-  return g;
 }
