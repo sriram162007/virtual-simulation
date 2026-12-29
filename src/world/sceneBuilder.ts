@@ -147,7 +147,7 @@ export function buildAureonWorld(
       skyUniforms['sunPosition'].value.copy(sunVec);
 
       fog.color.set('#c48155');
-      fog.density = 0.003;
+      fog.density = 0.0042;
       hemi.color.set('#cfe4ff');
       hemi.groundColor.set('#996b49');
       hemi.intensity = 1.3;
@@ -177,7 +177,7 @@ export function buildAureonWorld(
       skyUniforms['sunPosition'].value.copy(sunVec);
 
       fog.color.set('#050914');
-      fog.density = 0.0044;
+      fog.density = 0.0056;
       hemi.color.set('#3d5a99');
       hemi.groundColor.set('#090b12');
       hemi.intensity = 0.58;
@@ -207,8 +207,8 @@ export function buildAureonWorld(
       sunVec.setFromSphericalCoords(1, THREE.MathUtils.degToRad(86.5), THREE.MathUtils.degToRad(142));
       skyUniforms['sunPosition'].value.copy(sunVec);
 
-      fog.color.set('#1a2b4a');
-      fog.density = 0.0046;
+      fog.color.set('#1e2d4a');
+      fog.density = 0.0058;
       hemi.color.set('#9ec5f8');
       hemi.groundColor.set('#1e2638');
       hemi.intensity = 1.15;

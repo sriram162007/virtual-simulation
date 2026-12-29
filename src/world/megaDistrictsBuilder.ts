@@ -26,14 +26,10 @@ export function buildMegaCityPeninsula(
 
   const texLoader = new THREE.TextureLoader();
 
-  // Real PBR Asphalt Texture Pair from public/textures/
+  // Real PBR Asphalt Texture from public/textures/
   const asphaltDiff = bag.addTex(texLoader.load('/textures/asphalt_diff.jpg'));
   asphaltDiff.colorSpace = THREE.SRGBColorSpace;
   asphaltDiff.wrapS = asphaltDiff.wrapT = THREE.RepeatWrapping;
-  asphaltDiff.repeat.set(16, 2);
-  const asphaltNor = bag.addTex(texLoader.load('/textures/asphalt_nor.jpg'));
-  asphaltNor.wrapS = asphaltNor.wrapT = THREE.RepeatWrapping;
-  asphaltNor.repeat.set(16, 2);
 
   // Real PBR Golden Sand Texture Pair from public/textures/
   const sandDiff = bag.addTex(texLoader.load('/textures/sand_diff.jpg'));
@@ -44,77 +40,127 @@ export function buildMegaCityPeninsula(
   sandNor.wrapS = sandNor.wrapT = THREE.RepeatWrapping;
   sandNor.repeat.set(10, 4);
 
-  // 1. Expansive Coastal Mainland Terrain
+  // 1. Expansive Coastal Mainland Terrain (cleanly stops at z=94 so the sandy beach sits strictly SOUTH of the coastal road!)
   const landMat = bag.addMat(
-    new THREE.MeshStandardMaterial({ color: '#1b2330', roughness: 0.78, metalness: 0.14 })
+    new THREE.MeshStandardMaterial({ color: '#1b2330', roughness: 0.82, metalness: 0.1 })
   );
-  const peninsula = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(450, 1.5, 290)), landMat);
-  peninsula.position.set(8, -0.78, -32);
+  const peninsula = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(450, 1.5, 250)), landMat);
+  peninsula.position.set(8, -0.78, -31); // z: -156 .. +94
   peninsula.receiveShadow = true;
   root.add(peninsula);
 
-  // Sandy Golden Beach Coastline using REAL PBR sand textures
+  // Sandy Golden Beach Coastline strictly south of the road (z: 94..138 — zero overlap with peninsula or road!)
   const sandMat = bag.addMat(
     new THREE.MeshStandardMaterial({
       map: sandDiff,
       normalMap: sandNor,
+      color: '#e6cfa3',
       roughness: 0.94,
       metalness: 0.02,
     })
   );
-  const beachStrip = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(118, 0.9, 44)), sandMat);
-  beachStrip.position.set(-66, -0.42, 114);
+  const beachStrip = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(132, 0.85, 44)), sandMat);
+  beachStrip.position.set(-64, -0.36, 116); // top sits cleanly at y=+0.065
   beachStrip.receiveShadow = true;
   root.add(beachStrip);
 
-  // 2. Connected Multi-Lane Arterial Highway Network using REAL PBR asphalt
-  const roadMat = bag.addMat(
-    new THREE.MeshStandardMaterial({
-      map: asphaltDiff,
-      normalMap: asphaltNor,
-      roughness: 0.42,
-      metalness: 0.25,
-    })
+  // Sloped golden sand shoreline edge melting smoothly into ocean water
+  const shoreMat = bag.addMat(
+    new THREE.MeshStandardMaterial({ color: '#c4ab7d', roughness: 0.92 })
   );
-  const addRoad = (x: number, z: number, w: number, d: number) => {
-    const r = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(w, d)), roadMat);
+  const shoreEdge = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(134, 0.45, 10)), shoreMat);
+  shoreEdge.position.set(-64, -0.45, 141);
+  shoreEdge.rotation.x = 0.08;
+  root.add(shoreEdge);
+
+  // 2. Crisp Multi-Lane Arterial Highway Network (NO 88K×3 GLB stall — razor-sharp procedural lane markings, curbs & sidewalks!)
+  const sidewalkMat = bag.addMat(
+    new THREE.MeshStandardMaterial({ color: '#3b4252', roughness: 0.78, metalness: 0.08 })
+  );
+  const laneWhiteMat = bag.addMat(
+    new THREE.MeshBasicMaterial({ color: '#e5e7eb' })
+  );
+  const laneGoldMat = bag.addMat(
+    new THREE.MeshBasicMaterial({ color: '#f5c542' })
+  );
+
+  const addRoad = (x: number, z: number, w: number, d: number, yOffset = 0) => {
+    const isEW = w >= d;
+    const roadY = 0.04 + yOffset;
+
+    // Concrete sidewalk / raised curb bed slightly wider than asphalt
+    const walk = new THREE.Mesh(
+      bag.addGeo(new THREE.BoxGeometry(isEW ? w : w + 3.2, 0.14, isEW ? d + 3.2 : d)),
+      sidewalkMat
+    );
+    walk.position.set(x, -0.02 + yOffset, z);
+    walk.receiveShadow = true;
+    root.add(walk);
+
+    // Properly aspect-ratio tiled dark asphalt surface (zero stretched textures!)
+    const rDiff = bag.addTex(asphaltDiff.clone());
+    rDiff.needsUpdate = true;
+    rDiff.wrapS = rDiff.wrapT = THREE.RepeatWrapping;
+    rDiff.repeat.set(Math.max(1, Math.round(w / 10)), Math.max(1, Math.round(d / 10)));
+    const rMat = bag.addMat(
+      new THREE.MeshStandardMaterial({
+        map: rDiff,
+        color: '#1e2430',
+        roughness: 0.48,
+        metalness: 0.18,
+      })
+    );
+    const r = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(w, d)), rMat);
     r.rotation.x = -Math.PI / 2;
-    r.position.set(x, 0.03, z);
+    r.position.set(x, roadY, z);
     r.receiveShadow = true;
     root.add(r);
+
+    // Double amber-gold center divider line
+    const div = new THREE.Mesh(
+      bag.addGeo(new THREE.PlaneGeometry(isEW ? w - 2 : 0.22, isEW ? 0.22 : d - 2)),
+      laneGoldMat
+    );
+    div.rotation.x = -Math.PI / 2;
+    div.position.set(x, roadY + 0.015, z);
+    root.add(div);
+
+    // White dashed lane dividers on both sides (instanced for ultra-high FPS!)
+    const len = isEW ? w : d;
+    const count = Math.max(1, Math.floor((len - 8) / 8));
+    const dashGeo = bag.addGeo(new THREE.PlaneGeometry(isEW ? 3.2 : 0.18, isEW ? 0.18 : 3.2));
+    const dashInst = new THREE.InstancedMesh(dashGeo, laneWhiteMat, count * 2);
+    const dm = new THREE.Object3D();
+    let idx = 0;
+    const laneOffset = (isEW ? d : w) * 0.27;
+    for (let i = 0; i < count; i++) {
+      const along = -len / 2 + 6 + i * 8;
+      [-laneOffset, laneOffset].forEach((side) => {
+        dm.position.set(
+          isEW ? x + along : x + side,
+          roadY + 0.015,
+          isEW ? z + side : z + along
+        );
+        dm.rotation.set(-Math.PI / 2, 0, 0);
+        dm.scale.setScalar(1);
+        dm.updateMatrix();
+        dashInst.setMatrixAt(idx++, dm.matrix);
+      });
+    }
+    dashInst.instanceMatrix.needsUpdate = true;
+    root.add(dashInst);
   };
 
-  addRoad(8, 74, 420, 12);     // Coastal Highway
-  addRoad(4, -22, 310, 10);    // Cross-City Midtown Expressway
-  addRoad(4, -110, 310, 10);   // North Bypass
-  addRoad(8, -148, 415, 11);   // Outer Ring North
-  addRoad(-192, -38, 11, 230); // West Estate-Residential Ave
-  addRoad(-140, -66, 9, 98);   // Commercial Connector
-  addRoad(-56, -66, 9, 98);    // West Downtown Connector
-  addRoad(62, -66, 9, 98);     // Financial Connector
-  addRoad(148, -66, 9, 98);    // Logistics Connector
-  addRoad(212, -38, 11, 230);  // East Airport-Industrial Ave
-
-  // Real Blender-optimized Street & Waterfront Promenade Hero Segments (Draco GLB)
-  // Kept to 3 hero segments each to stay crisp & lightweight on integrated GPUs.
-  tryLoadModelAsset('city_avenue', 1.42, 0.04).then((asset) => {
-    if (!asset) return;
-    [-24, 0, 24].forEach((ax, i) => {
-      const seg = i === 0 ? asset.root : asset.root.clone(true);
-      seg.position.set(ax, 0.04, 74);
-      seg.rotation.y = Math.PI / 2;
-      root.add(seg);
-    });
-  });
-
-  tryLoadModelAsset('waterfront_road', 1.16, 0.04).then((asset) => {
-    if (!asset) return;
-    [34, 46, 58].forEach((wx, i) => {
-      const seg = i === 0 ? asset.root : asset.root.clone(true);
-      seg.position.set(wx, 0.04, 86.5);
-      root.add(seg);
-    });
-  });
+  addRoad(8, 74, 420, 12, 0.01);     // Coastal Highway
+  addRoad(4, -22, 310, 10, 0.01);    // Cross-City Midtown Expressway
+  addRoad(4, -110, 310, 10, 0.01);   // North Bypass
+  addRoad(8, -148, 415, 11, 0.01);   // Outer Ring North
+  addRoad(-192, -38, 11, 230, 0.0);  // West Estate-Residential Ave
+  addRoad(-140, -66, 9, 98, 0.0);    // Commercial Connector
+  addRoad(-56, -66, 9, 98, 0.0);     // West Downtown Connector
+  addRoad(62, -66, 9, 98, 0.0);      // Financial Connector
+  addRoad(148, -66, 9, 98, 0.0);     // Logistics Connector
+  addRoad(212, -38, 11, 230, 0.0);   // East Airport-Industrial Ave
 
   // Real GLB Traffic Lights at major boulevard intersections
   tryLoadModelAsset('traffic_light', 6.2, 0.04).then((asset) => {
@@ -291,25 +337,85 @@ export function buildMegaCityPeninsula(
   pond.position.set(16, 0.16, 48);
   root.add(pond);
 
-  // Beach Club, Open-Air Pub, DJ Stage & Real Resort Pool Complex (GLB)
-  const djStageLight = new THREE.PointLight('#f59e0b', 55, 38, 1.4);
-  djStageLight.position.set(-68, 5.2, 100);
+  // Beach Club, Luxury Pub, DJ Lounge & Real Resort Pool Complex (all clearly visible on golden sand!)
+  const djStageLight = new THREE.PointLight('#f59e0b', 65, 42, 1.35);
+  djStageLight.position.set(-88, 6.2, 108);
   root.add(djStageLight);
 
-  // Subtle wooden fallback deck removed cleanly once real resort_pool.glb lands
-  const fallbackDeck = new THREE.Mesh(
-    bag.addGeo(new THREE.BoxGeometry(36, 0.4, 18)),
+  const pubLight = new THREE.PointLight('#ff6ad5', 45, 34, 1.4);
+  pubLight.position.set(-34, 6.0, 108);
+  root.add(pubLight);
+
+  // Subtle glowing sign board above Aureon Beach Club & Pub
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 512;
+  signCanvas.height = 128;
+  const sCtx = signCanvas.getContext('2d')!;
+  sCtx.fillStyle = '#090d16';
+  sCtx.fillRect(0, 0, 512, 128);
+  sCtx.strokeStyle = '#f5c542';
+  sCtx.lineWidth = 6;
+  sCtx.strokeRect(8, 8, 496, 112);
+  sCtx.fillStyle = '#fde68a';
+  sCtx.font = 'bold 40px sans-serif';
+  sCtx.textAlign = 'center';
+  sCtx.fillText('AUREON BEACH CLUB', 256, 62);
+  sCtx.fillStyle = '#67e8f9';
+  sCtx.font = '600 24px sans-serif';
+  sCtx.fillText('LUXURY PUB · POOL · LOUNGE', 256, 98);
+  const clubSignTex = bag.addTex(new THREE.CanvasTexture(signCanvas));
+  clubSignTex.colorSpace = THREE.SRGBColorSpace;
+  const clubSign = new THREE.Mesh(
+    bag.addGeo(new THREE.PlaneGeometry(14, 3.5)),
+    bag.addMat(new THREE.MeshBasicMaterial({ map: clubSignTex, side: THREE.DoubleSide }))
+  );
+  clubSign.position.set(-64, 9.5, 96);
+  root.add(clubSign);
+
+  // Subtle teak boardwalk connecting road crosswalk directly to the sand beach club
+  const boardwalk = new THREE.Mesh(
+    bag.addGeo(new THREE.BoxGeometry(118, 0.22, 6.5)),
     bag.addMat(new THREE.MeshStandardMaterial({ color: '#6b4f35', roughness: 0.78 }))
   );
-  fallbackDeck.position.set(-68, 0.22, 104);
-  root.add(fallbackDeck);
+  boardwalk.position.set(-64, 0.14, 93.2);
+  boardwalk.receiveShadow = true;
+  root.add(boardwalk);
 
-  tryLoadModelAsset('resort_pool', 11.2, 0.05).then((asset) => {
+  // Real Resort Pool GLB centered on golden sand
+  tryLoadModelAsset('resort_pool', 10.5, 0.08).then((asset) => {
     if (!asset) return;
-    fallbackDeck.visible = false;
-    asset.root.position.set(-68, asset.root.position.y, 114);
+    asset.root.position.set(-64, asset.root.position.y, 116);
     root.add(asset.root);
   });
+
+  // Real Beach Pool Club GLB on the west side of the cove
+  tryLoadModelAsset('beach_pool_club', 7.8, 0.08).then((asset) => {
+    if (!asset) return;
+    asset.root.position.set(-100, asset.root.position.y, 108);
+    asset.root.rotation.y = 0.22;
+    root.add(asset.root);
+  });
+
+  // Real Luxury Pub GLB on the east side of the cove
+  tryLoadModelAsset('pub', 7.4, 0.08).then((asset) => {
+    if (!asset) return;
+    asset.root.position.set(-28, asset.root.position.y, 108);
+    asset.root.rotation.y = -0.22;
+    root.add(asset.root);
+  });
+
+  // Warm beach string-light bollards along boardwalk
+  const bollardGeo = bag.addGeo(new THREE.CylinderGeometry(0.12, 0.14, 1.3, 8));
+  const bollardMat = bag.addMat(new THREE.MeshStandardMaterial({ color: '#27303f', metalness: 0.8 }));
+  const bollardTopMat = bag.addMat(new THREE.MeshBasicMaterial({ color: '#ffd98e' }));
+  const bTopGeo = bag.addGeo(new THREE.SphereGeometry(0.18, 8, 8));
+  for (let bx = -114; bx <= -14; bx += 12) {
+    const post = new THREE.Mesh(bollardGeo, bollardMat);
+    post.position.set(bx, 0.72, 96.2);
+    const bulb = new THREE.Mesh(bTopGeo, bollardTopMat);
+    bulb.position.set(bx, 1.48, 96.2);
+    root.add(post, bulb);
+  }
 
   // Aureon International Airport & Aviation District
   const runway = new THREE.Mesh(

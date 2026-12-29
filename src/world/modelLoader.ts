@@ -26,7 +26,9 @@ export type ModelSlot =
   | 'mansion_creator_studio'
   | 'mansion_home_cinema'
   | 'mansion_master_bedroom'
-  | 'resort_pool';
+  | 'resort_pool'
+  | 'beach_pool_club'
+  | 'pub';
 
 export const EXPECTED_MODEL_FILES: Record<ModelSlot, string> = {
   shameer: 'shameer.glb',
@@ -51,6 +53,8 @@ export const EXPECTED_MODEL_FILES: Record<ModelSlot, string> = {
   mansion_home_cinema: 'packs/interiors/mansion_home_cinema.glb',
   mansion_master_bedroom: 'packs/interiors/mansion_master_bedroom.glb',
   resort_pool: 'luxury/scenes/resort_pool.glb',
+  beach_pool_club: 'packs/aureon/beach_pool_club.glb',
+  pub: 'packs/aureon/pub.glb',
 };
 
 export const EXPECTED_HDRI_FILES: Record<LightingMood, string> = {
@@ -112,6 +116,8 @@ const status: AssetStatusSnapshot = {
     mansion_home_cinema: 'fallback',
     mansion_master_bedroom: 'fallback',
     resort_pool: 'fallback',
+    beach_pool_club: 'fallback',
+    pub: 'fallback',
   },
   hdri: {
     daylight: 'fallback',
@@ -150,7 +156,9 @@ export function subscribeAssetStatus(
 }
 
 let cachedModelManifest: string[] | null = null;
+let inFlightModelManifest: Promise<string[]> | null = null;
 let cachedEnvManifest: string[] | null = null;
+let inFlightEnvManifest: Promise<string[]> | null = null;
 let gltfLoaderInstance: GLTFLoader | null = null;
 let dracoLoaderInstance: DRACOLoader | null = null;
 let rgbeLoaderInstance: RGBELoader | null = null;
@@ -183,30 +191,36 @@ export function disposeSharedLoaders() {
 
 async function getInstalledModels(): Promise<string[]> {
   if (cachedModelManifest) return cachedModelManifest;
-  try {
-    const res = await fetch('/models/manifest.json');
-    if (!res.ok) return [];
-    const data = (await res.json()) as { installed?: string[] };
-    cachedModelManifest = Array.isArray(data.installed) ? data.installed : [];
-    return cachedModelManifest;
-  } catch {
-    cachedModelManifest = [];
-    return [];
-  }
+  if (inFlightModelManifest) return inFlightModelManifest;
+  inFlightModelManifest = fetch('/models/manifest.json')
+    .then(async (res) => {
+      if (!res.ok) return [];
+      const data = (await res.json()) as { installed?: string[] };
+      cachedModelManifest = Array.isArray(data.installed) ? data.installed : [];
+      return cachedModelManifest;
+    })
+    .catch(() => {
+      cachedModelManifest = [];
+      return [];
+    });
+  return inFlightModelManifest;
 }
 
 async function getInstalledHDRIs(): Promise<string[]> {
   if (cachedEnvManifest) return cachedEnvManifest;
-  try {
-    const res = await fetch('/env/manifest.json');
-    if (!res.ok) return [];
-    const data = (await res.json()) as { installed?: string[] };
-    cachedEnvManifest = Array.isArray(data.installed) ? data.installed : [];
-    return cachedEnvManifest;
-  } catch {
-    cachedEnvManifest = [];
-    return [];
-  }
+  if (inFlightEnvManifest) return inFlightEnvManifest;
+  inFlightEnvManifest = fetch('/env/manifest.json')
+    .then(async (res) => {
+      if (!res.ok) return [];
+      const data = (await res.json()) as { installed?: string[] };
+      cachedEnvManifest = Array.isArray(data.installed) ? data.installed : [];
+      return cachedEnvManifest;
+    })
+    .catch(() => {
+      cachedEnvManifest = [];
+      return [];
+    });
+  return inFlightEnvManifest;
 }
 
 function normalizeObject(root: THREE.Object3D) {

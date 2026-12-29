@@ -80,8 +80,8 @@ export const LANDMARK_PRESETS: CameraPreset[] = [
   {
     id: 'beach',
     label: 'Private Beach',
-    position: [-18, 9, 54],
-    target: [-34, 1.8, 38],
+    position: [-64, 22, 162],
+    target: [-64, 3.2, 112],
   },
   {
     id: 'zcloud',
@@ -109,9 +109,9 @@ export const LANDMARK_PRESETS: CameraPreset[] = [
   },
   {
     id: 'beach_nightlife',
-    label: 'Beach Club',
-    position: [-36, 18, 148],
-    target: [-68, 3, 108],
+    label: 'Beach & Pub',
+    position: [-20, 14, 142],
+    target: [-56, 3.5, 108],
   },
   {
     id: 'park',
