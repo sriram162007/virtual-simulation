@@ -92,8 +92,8 @@ export const LANDMARK_PRESETS: CameraPreset[] = [
   {
     id: 'marina',
     label: 'Marina',
-    position: [42, 14, 64],
-    target: [8, 3.0, 44],
+    position: [76, 20, 148],
+    target: [46, 2.5, 114],
   },
   {
     id: 'helipad',

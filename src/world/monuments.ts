@@ -218,17 +218,17 @@ export function buildMonuments(scene: THREE.Scene, bag: DisposalBag): AnimatedMo
       clearcoat: 0.92,
     })
   );
-  const forecourt = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(20, 0.35, 22)), forecourtMat);
-  forecourt.position.set(0, 0.175, 1.5);
+  const forecourt = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(20, 0.35, 16)), forecourtMat);
+  forecourt.position.set(0, 0.175, -1.5);
   forecourt.receiveShadow = true;
   zqGroup.add(forecourt);
 
-  // Subtle gold LED curb edging on portico forecourt
+  // Subtle gold LED curb edging on portico forecourt (stops cleanly BEFORE southRoad at z=25.4!)
   const fcEdge = new THREE.Mesh(
     bag.addGeo(new THREE.BoxGeometry(20.1, 0.08, 0.18)),
     bag.addMat(new THREE.MeshBasicMaterial({ color: '#d4af37' }))
   );
-  fcEdge.position.set(0, 0.34, 12.5);
+  fcEdge.position.set(0, 0.34, 6.5);
   zqGroup.add(fcEdge);
 
   // Multi-tier corporate tower (main shaft + setback executive sky-terrace crown)
@@ -378,9 +378,9 @@ export function buildMonuments(scene: THREE.Scene, bag: DisposalBag): AnimatedMo
 
   // Old procedural black box car removed — single clean real hypercar.glb mounted via driveableVehicle.ts!
 
-  // 3D SHAMEER standing cleanly on the illuminated ZCloud portico!
+  // 3D SHAMEER standing cleanly on the illuminated ZCloud portico (clear of southRoad!)
   const shameer = buildShameerCharacter(bag);
-  shameer.group.position.set(-11.5, 0.35, 27.6);
+  shameer.group.position.set(-11.5, 0.35, 23.4);
   shameer.group.rotation.y = 0.24;
   scene.add(shameer.group);
 

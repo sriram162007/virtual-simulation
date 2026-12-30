@@ -26,7 +26,7 @@ export function buildDriveableHypercar(
 ): DriveableVehicleRig {
   const group = new THREE.Group();
   group.name = 'PlayerDriveableHypercar';
-  group.position.set(-6.8, 0.35, 28.4);
+  group.position.set(-6.6, 0.35, 22.8);
   group.rotation.y = Math.PI * 0.2;
   scene.add(group);
 
@@ -62,7 +62,7 @@ export function buildDriveableHypercar(
     resetPosition() {
       speed = 0;
       heading = Math.PI * 0.2;
-      group.position.set(-6.8, 0.35, 28.4);
+      group.position.set(-6.6, 0.35, 22.8);
       group.rotation.y = heading;
     },
     update(dt, active, keys, touch, isBlocked) {

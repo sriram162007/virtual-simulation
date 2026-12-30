@@ -70,8 +70,8 @@ export function buildSpireMonorail(
   cyanBand.position.y = trackY - 0.54;
   group.add(cyanBand);
 
-  // 4 sleek V-shaped architectural pylons placed cleanly clear of hero plaza landmarks
-  const pylonAngles = [0.68, 2.35, 3.85, 5.45];
+  // 4 sleek architectural pylons positioned CLEAR of Currency Vault (18,3), ZCloud HQ & Flag Plaza
+  const pylonAngles = [0.18, 2.35, 3.85, 5.45];
   pylonAngles.forEach((a) => {
     const px = Math.cos(a) * radius;
     const pz = Math.sin(a) * radius;

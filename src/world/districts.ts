@@ -49,6 +49,12 @@ function createWaterNormalsTexture(bag: DisposalBag): THREE.CanvasTexture {
 export interface AnimatedEnvironment {
   water: Water;
   yachts: THREE.Group[];
+  cruisingBoats: { group: THREE.Group; t: number; speed: number }[];
+  boatCurve: THREE.CatmullRomCurve3;
+  palmCrowns: THREE.Group[];
+  patrolHeli: THREE.Group;
+  patrolMainRotor: THREE.Group;
+  patrolTailRotor: THREE.Group;
   heliRotor: THREE.Group;
   heliTailRotor: THREE.Group;
   heliBeacons: THREE.MeshBasicMaterial;
@@ -69,8 +75,8 @@ export function buildDistrictsAndCoast(
   const waterGeo = bag.addGeo(new THREE.PlaneGeometry(2200, 2200));
   const waterNormals = createWaterNormalsTexture(bag);
   const water = new Water(waterGeo, {
-    textureWidth: 256,
-    textureHeight: 256,
+    textureWidth: 128,
+    textureHeight: 128,
     waterNormals,
     sunDirection: new THREE.Vector3(0.55, 0.35, -0.75).normalize(),
     sunColor: 0xffc09c,
@@ -133,46 +139,67 @@ export function buildDistrictsAndCoast(
       map: asphaltTex,
       normalMap: asphaltNor,
       normalScale: new THREE.Vector2(0.85, 0.85),
-      color: '#181e2a',
-      metalness: 0.52,
-      roughness: 0.22,
+      color: '#11161f',
+      metalness: 0.38,
+      roughness: 0.32,
     })
   );
 
-  const northRoad = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(76, 6.6)), roadMat);
+  const northRoad = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(76, 7.2)), roadMat);
   northRoad.rotation.x = -Math.PI / 2;
-  northRoad.position.set(0, 0.04, -28);
+  northRoad.position.set(0, 0.09, -28);
   northRoad.receiveShadow = true;
   scene.add(northRoad);
 
-  const southRoad = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(76, 6.6)), roadMat);
+  const southRoad = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(76, 7.2)), roadMat);
   southRoad.rotation.x = -Math.PI / 2;
-  southRoad.position.set(0, 0.04, 29);
+  southRoad.position.set(0, 0.09, 29);
   southRoad.receiveShadow = true;
   scene.add(southRoad);
 
-  const westRoad = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(6.6, 64)), roadMat);
+  const westRoad = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(7.2, 64)), roadMat);
   westRoad.rotation.x = -Math.PI / 2;
-  westRoad.position.set(-34, 0.04, 0.5);
+  westRoad.position.set(-34, 0.09, 0.5);
   westRoad.receiveShadow = true;
   scene.add(westRoad);
 
-  const eastRoad = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(6.6, 64)), roadMat);
+  const eastRoad = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(7.2, 64)), roadMat);
   eastRoad.rotation.x = -Math.PI / 2;
-  eastRoad.position.set(34, 0.04, 0.5);
+  eastRoad.position.set(34, 0.09, 0.5);
   eastRoad.receiveShadow = true;
   scene.add(eastRoad);
 
-  // Crisp road lane markings & crosswalk bars
-  const markMat = bag.addMat(new THREE.MeshBasicMaterial({ color: '#e8d9a8' }));
+  // Crisp road lane markings on ALL 4 downtown roads (N/S/W/E) + white curb edge lines
+  const markMat = bag.addMat(new THREE.MeshBasicMaterial({ color: '#f5d06f' }));
+  const edgeMat = bag.addMat(new THREE.MeshBasicMaterial({ color: '#e2e8f0' }));
   for (let x = -28; x <= 28; x += 6) {
     const d1 = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(2.6, 0.16)), markMat);
     d1.rotation.x = -Math.PI / 2;
-    d1.position.set(x, 0.055, 29);
+    d1.position.set(x, 0.105, 29);
     const d2 = d1.clone();
-    d2.position.set(x, 0.055, -28);
+    d2.position.set(x, 0.105, -28);
     scene.add(d1, d2);
   }
+  for (let z = -24; z <= 24; z += 6) {
+    const dw = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(0.16, 2.6)), markMat);
+    dw.rotation.x = -Math.PI / 2;
+    dw.position.set(-34, 0.105, z);
+    const de = dw.clone();
+    de.position.set(34, 0.105, z);
+    scene.add(dw, de);
+  }
+  [-37.4, -30.6, 30.6, 37.4].forEach((ex) => {
+    const edge = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(0.14, 62)), edgeMat);
+    edge.rotation.x = -Math.PI / 2;
+    edge.position.set(ex, 0.102, 0.5);
+    scene.add(edge);
+  });
+  [-31.4, -24.6, 25.6, 32.4].forEach((ez) => {
+    const edge = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(74, 0.14)), edgeMat);
+    edge.rotation.x = -Math.PI / 2;
+    edge.position.set(0, 0.102, ez);
+    scene.add(edge);
+  });
   // Crosswalk stripes in front of ZCloud HQ portico
   for (let i = -3; i <= 3; i++) {
     const cw = new THREE.Mesh(bag.addGeo(new THREE.PlaneGeometry(0.42, 4.8)), markMat);
@@ -397,17 +424,22 @@ export function buildDistrictsAndCoast(
   heli.rotation.y = -0.35;
   scene.add(heli);
 
-  // 6. Marina Piers, Dock Lights & Luxury White Superyachts
+  // Flying Patrol Helicopter orbiting majestically around Amethyst Spire & Virex Bay
+  const { heli: patrolHeli, mainRotor: patrolMainRotor, tailRotor: patrolTailRotor } = buildCurvedHelicopter(bag);
+  patrolHeli.position.set(-48, 38, 12);
+  scene.add(patrolHeli);
+
+  // 6. Marina Piers, Dock Lights & Luxury White Superyachts (strictly in OPEN OCEAN z > 100!)
   const pierMat = bag.addMat(new THREE.MeshStandardMaterial({ color: '#5c422c', roughness: 0.82 }));
   const dockLightMat = bag.addMat(new THREE.MeshBasicMaterial({ color: '#fde68a' }));
-  [-12, 10, 30].forEach((px) => {
-    const pier = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(2.8, 0.35, 19)), pierMat);
-    pier.position.set(px, -0.04, 45);
+  [24, 46, 68].forEach((px) => {
+    const pier = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(2.8, 0.35, 22)), pierMat);
+    pier.position.set(px, -0.04, 105);
     pier.receiveShadow = true;
     scene.add(pier);
 
     // Subtle warm dock bollards
-    [40, 48, 53].forEach((pz) => {
+    [98, 106, 114].forEach((pz) => {
       const b = new THREE.Mesh(bag.addGeo(new THREE.SphereGeometry(0.16, 8, 8)), dockLightMat);
       b.position.set(px, 0.45, pz);
       scene.add(b);
@@ -415,12 +447,24 @@ export function buildDistrictsAndCoast(
   });
 
   const yachts: THREE.Group[] = [];
-  // Load REAL Blender-optimized Draco yacht.glb (8.52 MB, stray cameras/lights stripped!)
+  const cruisingBoats: { group: THREE.Group; t: number; speed: number }[] = [];
+  const boatCurve = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(16, -0.45, 132),
+      new THREE.Vector3(64, -0.45, 128),
+      new THREE.Vector3(106, -0.45, 138),
+      new THREE.Vector3(96, -0.45, 162),
+      new THREE.Vector3(38, -0.45, 164),
+      new THREE.Vector3(10, -0.45, 148),
+    ],
+    true
+  );
+  // Load REAL Blender-optimized Draco yacht.glb moored strictly in OPEN OCEAN water!
   tryLoadModelAsset('yacht', 9.5, -0.55).then((asset) => {
     if (!asset) return;
     const spots: [number, number, number][] = [
-      [24, 54, 0.25],
-      [48, 58, -0.18],
+      [35, 114, 0.18],
+      [57, 118, -0.15],
     ];
     spots.forEach(([yx, yz, rotY], i) => {
       const y = i === 0 ? asset.root : asset.root.clone(true);
@@ -430,6 +474,29 @@ export function buildDistrictsAndCoast(
       yachts.push(y);
     });
   });
+
+  // Two sleek cruising bay speedboats following the harbor spline loop
+  const boatHullMat = bag.addMat(
+    new THREE.MeshPhysicalMaterial({ color: '#f8fafc', metalness: 0.45, roughness: 0.16, clearcoat: 0.9 })
+  );
+  const boatGlassMat = bag.addMat(
+    new THREE.MeshPhysicalMaterial({ color: '#0c233a', metalness: 0.9, roughness: 0.08 })
+  );
+  for (let b = 0; b < 2; b++) {
+    const boat = new THREE.Group();
+    const hull = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(2.2, 0.72, 6.2)), boatHullMat);
+    hull.position.y = 0.25;
+    const cabin = new THREE.Mesh(bag.addGeo(new THREE.BoxGeometry(1.6, 0.58, 2.8)), boatGlassMat);
+    cabin.position.set(0, 0.72, -0.2);
+    const nav = new THREE.Mesh(
+      bag.addGeo(new THREE.SphereGeometry(0.14, 8, 8)),
+      bag.addMat(new THREE.MeshBasicMaterial({ color: b === 0 ? '#22d3ee' : '#fde68a' }))
+    );
+    nav.position.set(0, 0.65, 3.05);
+    boat.add(hull, cabin, nav);
+    scene.add(boat);
+    cruisingBoats.push({ group: boat, t: b * 0.5, speed: 0.022 + b * 0.006 });
+  }
 
   // 7. Sculpted Multi-Part Coastal Palm Trees with Stone Planters (keep ZCloud HQ & Shameer sightline clean!)
   const treePositions: [number, number][] = [];
@@ -459,6 +526,7 @@ export function buildDistrictsAndCoast(
   frondGeo.computeVertexNormals();
   frondGeo.translate(0, 1.4, 0);
 
+  const palmCrowns: THREE.Group[] = [];
   treePositions.forEach(([tx, tz], idx) => {
     const palm = new THREE.Group();
     palm.position.set(tx, 0, tz);
@@ -493,6 +561,7 @@ export function buildDistrictsAndCoast(
       crown.add(frond);
     }
     palm.add(crown);
+    palmCrowns.push(crown);
     scene.add(palm);
   });
 
@@ -547,6 +616,12 @@ export function buildDistrictsAndCoast(
   return {
     water,
     yachts,
+    cruisingBoats,
+    boatCurve,
+    palmCrowns,
+    patrolHeli,
+    patrolMainRotor,
+    patrolTailRotor,
     heliRotor,
     heliTailRotor,
     heliBeacons,

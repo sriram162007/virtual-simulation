@@ -12,6 +12,8 @@ import { buildMegaCrowd, type MegaCrowdSystem } from './megaCrowd';
 import { buildMansionInteriors } from './mansionInterior';
 import { buildDriveableHypercar, type DriveableVehicleRig } from './driveableVehicle';
 import { buildSpireMonorail } from './monorail';
+import { buildCinemaGraphicsLayer } from './cinemaGraphics';
+import { buildSmartCityUpgrade } from './smartCityUpgrade';
 
 export interface AureonWorldInstance {
   scene: THREE.Scene;
@@ -25,6 +27,7 @@ export interface AureonWorldInstance {
   isVaultOpen: () => boolean;
   isBlocked: (x: number, z: number) => boolean;
   update: (dt: number, elapsed: number, shameerWalking?: boolean, camera?: THREE.Camera) => void;
+  updateShadowTarget: (x: number, z: number) => void;
   dispose: () => void;
 }
 
@@ -64,11 +67,15 @@ export function buildAureonWorld(
   keyLight.position.set(78, 66, -42);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
-  keyLight.shadow.camera.left = -65;
-  keyLight.shadow.camera.right = 65;
-  keyLight.shadow.camera.top = 65;
-  keyLight.shadow.camera.bottom = -65;
+  keyLight.shadow.camera.left = -52;
+  keyLight.shadow.camera.right = 52;
+  keyLight.shadow.camera.top = 52;
+  keyLight.shadow.camera.bottom = -52;
+  keyLight.shadow.bias = -0.0005;
+  keyLight.shadow.normalBias = 0.04;
   scene.add(keyLight);
+  scene.add(keyLight.target);
+  const keyOffset = new THREE.Vector3(78, 56, -48);
 
   const rimCyan = new THREE.DirectionalLight('#22d3ee', 0.85);
   rimCyan.position.set(-68, 34, 62);
@@ -80,9 +87,32 @@ export function buildAureonWorld(
   buildShameerEstate(scene, bag);
   const mansionInteriors = buildMansionInteriors(scene, bag);
   const monorail = buildSpireMonorail(scene, bag);
+  const cinemaFX = buildCinemaGraphicsLayer(scene, bag);
+  const smartCity = buildSmartCityUpgrade(scene, bag);
   const hypercar = buildDriveableHypercar(scene, bag);
   const megaTraffic: MegaTrafficSystem = buildMegaTraffic(scene, bag);
   const megaCrowd: MegaCrowdSystem = buildMegaCrowd(scene);
+
+  // Smooth lighting transition targets (prevents jarring instant snaps on mood change!)
+  const moodGoal = {
+    fogColor: new THREE.Color('#3b3248'),
+    fogDensity: 0.0044,
+    hemiColor: new THREE.Color('#c9b5d6'),
+    hemiGround: new THREE.Color('#222638'),
+    hemiInt: 1.18,
+    keyColor: new THREE.Color('#ffc4a3'),
+    keyInt: 1.75,
+    rimInt: 0.72,
+    envInt: 0.7,
+    towerEmissive: 0.72,
+    spireEmissive: 0.92,
+    zcloudEmissive: 0.88,
+    spireLight: 135,
+    flagSpot: 78,
+    vaultLight: 42,
+    shameerSpot: 7.5,
+  };
+  let moodInit = false;
 
   const applyMood = (mood: LightingMood) => {
     const waterUniforms = env.water.material.uniforms;
@@ -116,28 +146,28 @@ export function buildAureonWorld(
       sunVec.setFromSphericalCoords(1, THREE.MathUtils.degToRad(52), THREE.MathUtils.degToRad(138));
       skyUniforms['sunPosition'].value.copy(sunVec);
 
-      fog.color.set('#b7d3ec');
-      fog.density = 0.0018;
-      hemi.color.set('#e0f2fe');
-      hemi.groundColor.set('#64748b');
-      hemi.intensity = 1.5;
-      keyLight.color.set('#fff5e0');
-      keyLight.intensity = 2.6;
-      keyLight.position.set(88, 92, -60);
-      rimCyan.intensity = 0.4;
-      scene.environmentIntensity = 0.92;
+      moodGoal.fogColor.set('#b7d3ec');
+      moodGoal.fogDensity = 0.0018;
+      moodGoal.hemiColor.set('#e0f2fe');
+      moodGoal.hemiGround.set('#64748b');
+      moodGoal.hemiInt = 1.5;
+      moodGoal.keyColor.set('#fff5e0');
+      moodGoal.keyInt = 2.6;
+      keyOffset.set(88, 92, -60);
+      moodGoal.rimInt = 0.4;
+      moodGoal.envInt = 0.92;
 
       waterUniforms['sunDirection'].value.copy(sunVec).normalize();
       waterUniforms['sunColor'].value.setHex(0xffffff);
       waterUniforms['waterColor'].value.setHex(0x0c6b94);
 
-      env.districtTowerMats.forEach((m) => (m.emissiveIntensity = 0.14));
-      monuments.spireMat.emissiveIntensity = 0.22;
-      monuments.zcloudGlassMat.emissiveIntensity = 0.16;
-      monuments.spirePointLight.intensity = 28;
-      monuments.flagSpot.intensity = 20;
-      monuments.vaultLight.intensity = 24;
-      monuments.shameer.keySpot.intensity = 3.2;
+      moodGoal.towerEmissive = 0.14;
+      moodGoal.spireEmissive = 0.22;
+      moodGoal.zcloudEmissive = 0.16;
+      moodGoal.spireLight = 28;
+      moodGoal.flagSpot = 20;
+      moodGoal.vaultLight = 24;
+      moodGoal.shameerSpot = 3.2;
     } else if (mood === 'golden') {
       skyUniforms['turbidity'].value = 10;
       skyUniforms['rayleigh'].value = 3.2;
@@ -146,28 +176,28 @@ export function buildAureonWorld(
       sunVec.setFromSphericalCoords(1, THREE.MathUtils.degToRad(86.2), THREE.MathUtils.degToRad(142));
       skyUniforms['sunPosition'].value.copy(sunVec);
 
-      fog.color.set('#c48155');
-      fog.density = 0.0042;
-      hemi.color.set('#cfe4ff');
-      hemi.groundColor.set('#996b49');
-      hemi.intensity = 1.3;
-      keyLight.color.set('#ffd599');
-      keyLight.intensity = 2.25;
-      keyLight.position.set(95, 42, -80);
-      rimCyan.intensity = 0.45;
-      scene.environmentIntensity = 0.82;
+      moodGoal.fogColor.set('#c48155');
+      moodGoal.fogDensity = 0.0042;
+      moodGoal.hemiColor.set('#cfe4ff');
+      moodGoal.hemiGround.set('#996b49');
+      moodGoal.hemiInt = 1.3;
+      moodGoal.keyColor.set('#ffd599');
+      moodGoal.keyInt = 2.25;
+      keyOffset.set(95, 42, -80);
+      moodGoal.rimInt = 0.45;
+      moodGoal.envInt = 0.82;
 
       waterUniforms['sunDirection'].value.copy(sunVec).normalize();
       waterUniforms['sunColor'].value.setHex(0xffd8a0);
       waterUniforms['waterColor'].value.setHex(0x0b4c6b);
 
-      env.districtTowerMats.forEach((m) => (m.emissiveIntensity = 0.42));
-      monuments.spireMat.emissiveIntensity = 0.55;
-      monuments.zcloudGlassMat.emissiveIntensity = 0.48;
-      monuments.spirePointLight.intensity = 70;
-      monuments.flagSpot.intensity = 45;
-      monuments.vaultLight.intensity = 30;
-      monuments.shameer.keySpot.intensity = 5.5;
+      moodGoal.towerEmissive = 0.42;
+      moodGoal.spireEmissive = 0.55;
+      moodGoal.zcloudEmissive = 0.48;
+      moodGoal.spireLight = 70;
+      moodGoal.flagSpot = 45;
+      moodGoal.vaultLight = 30;
+      moodGoal.shameerSpot = 5.5;
     } else if (mood === 'night') {
       skyUniforms['turbidity'].value = 2;
       skyUniforms['rayleigh'].value = 0.35;
@@ -176,28 +206,29 @@ export function buildAureonWorld(
       sunVec.setFromSphericalCoords(1, THREE.MathUtils.degToRad(104), THREE.MathUtils.degToRad(142));
       skyUniforms['sunPosition'].value.copy(sunVec);
 
-      fog.color.set('#050914');
-      fog.density = 0.0056;
-      hemi.color.set('#3d5a99');
-      hemi.groundColor.set('#090b12');
-      hemi.intensity = 0.58;
-      keyLight.color.set('#9ab8f5');
-      keyLight.intensity = 0.78;
-      keyLight.position.set(-40, 58, -60);
-      rimCyan.intensity = 1.2;
-      scene.environmentIntensity = 0.48;
+      // Clearly readable Night preset: moonlight + ambient fill + lit windows + warm lamps
+      moodGoal.fogColor.set('#081022');
+      moodGoal.fogDensity = 0.0048;
+      moodGoal.hemiColor.set('#4f6cb0');
+      moodGoal.hemiGround.set('#121826');
+      moodGoal.hemiInt = 0.72;
+      moodGoal.keyColor.set('#b4ccf8');
+      moodGoal.keyInt = 0.98;
+      keyOffset.set(-40, 58, -60);
+      moodGoal.rimInt = 1.25;
+      moodGoal.envInt = 0.55;
 
       waterUniforms['sunDirection'].value.set(0.3, 0.25, -0.8).normalize();
       waterUniforms['sunColor'].value.setHex(0x93c5fd);
-      waterUniforms['waterColor'].value.setHex(0x030b16);
+      waterUniforms['waterColor'].value.setHex(0x051020);
 
-      env.districtTowerMats.forEach((m) => (m.emissiveIntensity = 1.2));
-      monuments.spireMat.emissiveIntensity = 1.35;
-      monuments.zcloudGlassMat.emissiveIntensity = 1.25;
-      monuments.spirePointLight.intensity = 170;
-      monuments.flagSpot.intensity = 105;
-      monuments.vaultLight.intensity = 52;
-      monuments.shameer.keySpot.intensity = 9.5;
+      moodGoal.towerEmissive = 1.25;
+      moodGoal.spireEmissive = 1.35;
+      moodGoal.zcloudEmissive = 1.25;
+      moodGoal.spireLight = 170;
+      moodGoal.flagSpot = 110;
+      moodGoal.vaultLight = 58;
+      moodGoal.shameerSpot = 9.5;
     } else {
       // Twilight (Default) — pastel rose-gold / peach / slate-violet sunset over calm open bay
       skyUniforms['turbidity'].value = 6.2;
@@ -207,35 +238,76 @@ export function buildAureonWorld(
       sunVec.setFromSphericalCoords(1, THREE.MathUtils.degToRad(88.2), THREE.MathUtils.degToRad(156));
       skyUniforms['sunPosition'].value.copy(sunVec);
 
-      fog.color.set('#3b3248');
-      fog.density = 0.0044;
-      hemi.color.set('#c9b5d6');
-      hemi.groundColor.set('#222638');
-      hemi.intensity = 1.18;
-      keyLight.color.set('#ffc4a3');
-      keyLight.intensity = 1.75;
-      keyLight.position.set(82, 46, -68);
+      moodGoal.fogColor.set('#3b3248');
+      moodGoal.fogDensity = 0.0044;
+      moodGoal.hemiColor.set('#c9b5d6');
+      moodGoal.hemiGround.set('#222638');
+      moodGoal.hemiInt = 1.18;
+      moodGoal.keyColor.set('#ffc4a3');
+      moodGoal.keyInt = 1.75;
+      keyOffset.set(82, 46, -68);
       rimCyan.color.set('#9ec5f8');
-      rimCyan.intensity = 0.72;
-      scene.environmentIntensity = 0.7;
+      moodGoal.rimInt = 0.72;
+      moodGoal.envInt = 0.7;
 
       waterUniforms['sunDirection'].value.copy(sunVec).normalize();
       waterUniforms['sunColor'].value.setHex(0xffb899);
       waterUniforms['waterColor'].value.setHex(0x0a1c2e);
 
-      env.districtTowerMats.forEach((m) => (m.emissiveIntensity = 0.72));
-      monuments.spireMat.emissiveIntensity = 0.92;
-      monuments.zcloudGlassMat.emissiveIntensity = 0.88;
-      monuments.spirePointLight.intensity = 135;
-      monuments.flagSpot.intensity = 78;
-      monuments.vaultLight.intensity = 42;
-      monuments.shameer.keySpot.intensity = 7.5;
+      moodGoal.towerEmissive = 0.72;
+      moodGoal.spireEmissive = 0.92;
+      moodGoal.zcloudEmissive = 0.88;
+      moodGoal.spireLight = 135;
+      moodGoal.flagSpot = 78;
+      moodGoal.vaultLight = 42;
+      moodGoal.shameerSpot = 7.5;
+    }
+
+    if (!moodInit) {
+      moodInit = true;
+      fog.color.copy(moodGoal.fogColor);
+      fog.density = moodGoal.fogDensity;
+      hemi.color.copy(moodGoal.hemiColor);
+      hemi.groundColor.copy(moodGoal.hemiGround);
+      hemi.intensity = moodGoal.hemiInt;
+      keyLight.color.copy(moodGoal.keyColor);
+      keyLight.intensity = moodGoal.keyInt;
+      rimCyan.intensity = moodGoal.rimInt;
+      scene.environmentIntensity = moodGoal.envInt;
+      env.districtTowerMats.forEach((m) => (m.emissiveIntensity = moodGoal.towerEmissive));
+      monuments.spireMat.emissiveIntensity = moodGoal.spireEmissive;
+      monuments.zcloudGlassMat.emissiveIntensity = moodGoal.zcloudEmissive;
+      monuments.spirePointLight.intensity = moodGoal.spireLight;
+      monuments.flagSpot.intensity = moodGoal.flagSpot;
+      monuments.vaultLight.intensity = moodGoal.vaultLight;
+      monuments.shameer.keySpot.intensity = moodGoal.shameerSpot;
     }
   };
 
   applyMood(initialMood);
 
   const update = (dt: number, elapsed: number, shameerWalking = false, camera?: THREE.Camera) => {
+    // Smooth physically-based lighting preset interpolation
+    const lr = 1 - Math.exp(-3.2 * dt);
+    fog.color.lerp(moodGoal.fogColor, lr);
+    fog.density = THREE.MathUtils.lerp(fog.density, moodGoal.fogDensity, lr);
+    hemi.color.lerp(moodGoal.hemiColor, lr);
+    hemi.groundColor.lerp(moodGoal.hemiGround, lr);
+    hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, moodGoal.hemiInt, lr);
+    keyLight.color.lerp(moodGoal.keyColor, lr);
+    keyLight.intensity = THREE.MathUtils.lerp(keyLight.intensity, moodGoal.keyInt, lr);
+    rimCyan.intensity = THREE.MathUtils.lerp(rimCyan.intensity, moodGoal.rimInt, lr);
+    scene.environmentIntensity = THREE.MathUtils.lerp(scene.environmentIntensity, moodGoal.envInt, lr);
+    env.districtTowerMats.forEach((m) => {
+      m.emissiveIntensity = THREE.MathUtils.lerp(m.emissiveIntensity, moodGoal.towerEmissive, lr);
+    });
+    monuments.spireMat.emissiveIntensity = THREE.MathUtils.lerp(monuments.spireMat.emissiveIntensity, moodGoal.spireEmissive, lr);
+    monuments.zcloudGlassMat.emissiveIntensity = THREE.MathUtils.lerp(monuments.zcloudGlassMat.emissiveIntensity, moodGoal.zcloudEmissive, lr);
+    monuments.spirePointLight.intensity = THREE.MathUtils.lerp(monuments.spirePointLight.intensity, moodGoal.spireLight, lr);
+    monuments.flagSpot.intensity = THREE.MathUtils.lerp(monuments.flagSpot.intensity, moodGoal.flagSpot, lr);
+    monuments.vaultLight.intensity = THREE.MathUtils.lerp(monuments.vaultLight.intensity, moodGoal.vaultLight, lr);
+    monuments.shameer.keySpot.intensity = THREE.MathUtils.lerp(monuments.shameer.keySpot.intensity, moodGoal.shameerSpot, lr);
+
     // 3D / Photoreal Shameer subtle breathing & camera-facing sway
     monuments.shameer.update(dt, elapsed, shameerWalking, camera);
 
@@ -245,16 +317,22 @@ export function buildAureonWorld(
     (monuments.beam.material as THREE.MeshBasicMaterial).opacity =
       0.038 + Math.sin(elapsed * 1.6) * 0.014;
 
-    // Vertex-animated waving silk Flag of Aureon
+    // Upgraded multi-harmonic cloth simulation (wind gusts + trailing flutter + gravity sag!)
     const posAttr = monuments.flagGeo.attributes.position as THREE.BufferAttribute;
     const base = monuments.flagBasePos;
+    const gust = 1.0 + Math.sin(elapsed * 0.72) * 0.34;
     for (let i = 0; i < posAttr.count; i++) {
       const bx = base[i * 3];
       const by = base[i * 3 + 1];
       const waveFactor = bx / 9.2;
       const ripple =
-        Math.sin(bx * 0.9 - elapsed * 4.0 + by * 0.32) * 0.44 * waveFactor +
-        Math.sin(bx * 1.85 - elapsed * 6.2) * 0.14 * waveFactor;
+        (Math.sin(bx * 0.92 - elapsed * 4.2 + by * 0.32) * 0.48 +
+          Math.sin(bx * 1.95 - elapsed * 6.8 - by * 0.5) * 0.16 +
+          Math.cos(by * 1.1 + elapsed * 3.1) * 0.08) *
+        waveFactor *
+        gust;
+      const sag = -Math.pow(waveFactor, 1.7) * 0.34;
+      posAttr.setY(i, by + sag);
       posAttr.setZ(i, ripple);
     }
     posAttr.needsUpdate = true;
@@ -274,11 +352,40 @@ export function buildAureonWorld(
     env.heliTailRotor.rotation.x += dt * 18;
     env.heliBeacons.color.setHex(Math.sin(elapsed * 4) > 0 ? 0xf8e3a1 : 0x22d3ee);
 
+    // Flying patrol helicopter orbiting smoothly around Virex Bay with banking tilt
+    const hAngle = elapsed * 0.16;
+    const hNext = hAngle + 0.04;
+    const hx = Math.cos(hAngle) * 64;
+    const hz = Math.sin(hAngle) * 44 - 8;
+    const hy = 38 + Math.sin(elapsed * 0.55) * 2.4;
+    env.patrolHeli.position.set(hx, hy, hz);
+    env.patrolHeli.lookAt(Math.cos(hNext) * 64, hy, Math.sin(hNext) * 44 - 8);
+    env.patrolHeli.rotation.z = 0.16; // gentle bank into the turn
+    env.patrolMainRotor.rotation.y += dt * 16;
+    env.patrolTailRotor.rotation.x += dt * 24;
+
+    // Cruising marina speedboats gliding along coastal bay spline loop
+    env.cruisingBoats.forEach((b) => {
+      b.t = (b.t + dt * b.speed) % 1;
+      const p = env.boatCurve.getPointAt(b.t);
+      const ahead = env.boatCurve.getPointAt((b.t + 0.015) % 1);
+      b.group.position.set(p.x, -0.45 + Math.sin(elapsed * 1.8 + b.t * 10) * 0.09, p.z);
+      b.group.lookAt(ahead.x, b.group.position.y, ahead.z);
+    });
+
+    // Gentle coastal breeze swaying sculpted palm crowns
+    env.palmCrowns.forEach((crown, idx) => {
+      crown.rotation.z = Math.sin(elapsed * 1.15 + idx * 0.8) * 0.045;
+      crown.rotation.x = Math.cos(elapsed * 0.9 + idx * 0.6) * 0.03;
+    });
+
     // REAL Water shader wave animation
     env.water.material.uniforms['time'].value += dt * 0.55;
 
     // Single unified traffic fleet, rigged walking pedestrians & animated districts (zero duplicate layers!)
     monorail.update(elapsed);
+    cinemaFX.update(elapsed);
+    smartCity.update(dt, elapsed);
     megaTraffic.update(dt);
     megaCrowd.update(dt);
     megaCity.update(elapsed);
@@ -298,6 +405,14 @@ export function buildAureonWorld(
     if (dv < 8.0 && dv > 4.2 && z < 1.5) return true;
     // Flag pedestal at (-26, 2)
     if (Math.hypot(x + 26, z - 2) < 3.6) return true;
+    // Shameer Private Estate Mega Mansion footprint
+    if (x > -168 && x < -118 && z > 22 && z < 64) return true;
+    // Flanking left & right skyline clusters
+    if (x > -92 && x < -44 && z > -24 && z < -4) return true;
+    if (x > 46 && x < 94 && z > -22 && z < -2) return true;
+    // Beach Club & Pub buildings
+    if (x > -108 && x < -92 && z > 100 && z < 116) return true;
+    if (x > -36 && x < -20 && z > 100 && z < 116) return true;
     return false;
   };
 
@@ -313,6 +428,10 @@ export function buildAureonWorld(
     isVaultOpen: () => monuments.vault.isOpen(),
     isBlocked,
     update,
+    updateShadowTarget(x: number, z: number) {
+      keyLight.target.position.set(x, 0, z);
+      keyLight.position.set(x + keyOffset.x, keyOffset.y, z + keyOffset.z);
+    },
     dispose() {
       scene.environment = null;
       envTarget?.dispose();

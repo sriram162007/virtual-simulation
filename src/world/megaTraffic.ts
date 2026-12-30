@@ -38,7 +38,7 @@ function collectWheelNodes(root: THREE.Object3D): THREE.Object3D[] {
  */
 export function buildMegaTraffic(scene: THREE.Scene, bag: DisposalBag): MegaTrafficSystem {
   const curves = MEGA_ROAD_ROUTES.map(
-    (r) => new THREE.CatmullRomCurve3(r.points, r.closed, 'catmullrom', 0.14)
+    (r) => new THREE.CatmullRomCurve3(r.points, r.closed, 'catmullrom', 0.0)
   );
   const curveLens = curves.map((c) => c.getLength());
 
@@ -48,7 +48,7 @@ export function buildMegaTraffic(scene: THREE.Scene, bag: DisposalBag): MegaTraf
   scene.add(realGroup);
 
   // Instant pooled fallback fleet (cars + buses) so city has traffic on frame 1
-  const poolCount = 24;
+  const poolCount = 16;
   const carGeo = bag.addGeo(new THREE.BoxGeometry(1.85, 0.78, 4.1));
   const carMat = bag.addMat(
     new THREE.MeshStandardMaterial({ color: '#1b2434', metalness: 0.85, roughness: 0.24 })
@@ -60,13 +60,17 @@ export function buildMegaTraffic(scene: THREE.Scene, bag: DisposalBag): MegaTraf
   const bodies = new THREE.InstancedMesh(carGeo, carMat, poolCount);
   const heads = new THREE.InstancedMesh(hlGeo, hlMat, poolCount);
   const tails = new THREE.InstancedMesh(hlGeo, tlMat, poolCount);
+  // Real-only vehicle mode: hide blocky placeholder box cars so ONLY real GLB vehicles render!
+  bodies.visible = false;
+  heads.visible = false;
+  tails.visible = false;
   scene.add(bodies, heads, tails);
 
   const pooled = Array.from({ length: poolCount }, (_, i) => ({
     curveIdx: i % curves.length,
     t: (i * 0.13) % 1,
     speed: (0.011 + (i % 4) * 0.003) * MEGA_ROAD_ROUTES[i % curves.length].speedScale,
-    lane: i % 2 === 0 ? 2.1 : -2.1,
+    lane: i % 2 === 0 ? 1.55 : -1.55,
     dir: i % 2 === 0 ? 1 : -1,
     isBus: i % 9 === 0,
   }));
@@ -100,7 +104,7 @@ export function buildMegaTraffic(scene: THREE.Scene, bag: DisposalBag): MegaTraf
           speed:
             (sp.slot === 'bike' ? 0.022 : sp.slot === 'hypercar' ? 0.02 : 0.014) *
             MEGA_ROAD_ROUTES[curveIdx].speedScale,
-          lane: i % 2 === 0 ? 2.2 : -2.2,
+          lane: i % 2 === 0 ? 1.55 : -1.55,
           dir: i % 2 === 0 ? 1 : -1,
         });
       }

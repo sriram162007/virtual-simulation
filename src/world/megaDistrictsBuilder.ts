@@ -334,20 +334,20 @@ export function buildMegaCityPeninsula(
     }
   });
 
-  // Central Public Park
+  // Central Public Park (sits strictly SOUTH of southRoad z=32.6 — zero clipping with HQ or Shameer!)
   const parkGrass = new THREE.Mesh(
-    bag.addGeo(new THREE.BoxGeometry(58, 0.2, 34)),
+    bag.addGeo(new THREE.BoxGeometry(54, 0.2, 28)),
     bag.addMat(new THREE.MeshStandardMaterial({ color: '#1f5133', roughness: 0.94 }))
   );
-  parkGrass.position.set(16, 0.08, 48);
+  parkGrass.position.set(17, 0.08, 48.5);
   parkGrass.receiveShadow = true;
   root.add(parkGrass);
 
   const pond = new THREE.Mesh(
-    bag.addGeo(new THREE.CylinderGeometry(8.5, 8.5, 0.16, 28)),
+    bag.addGeo(new THREE.CylinderGeometry(8.0, 8.0, 0.16, 28)),
     bag.addMat(new THREE.MeshPhysicalMaterial({ color: '#0e7490', roughness: 0.1, metalness: 0.4 }))
   );
-  pond.position.set(16, 0.16, 48);
+  pond.position.set(17, 0.16, 48.5);
   root.add(pond);
 
   // Beach Club, Luxury Pub, DJ Lounge & Real Resort Pool Complex (all clearly visible on golden sand!)

@@ -12,6 +12,8 @@ interface CrowdWalker {
   curve: THREE.CatmullRomCurve3;
   t: number;
   speed: number;
+  idleTimer: number;
+  nextPauseIn: number;
   anim: CharacterAnimationController | null;
 }
 
@@ -67,6 +69,8 @@ export function buildMegaCrowd(scene: THREE.Scene): MegaCrowdSystem {
           curve: curves[curveIdx],
           t: (i * 0.23 + curveIdx * 0.17) % 1,
           speed: 0.014 + (i % 3) * 0.004,
+          idleTimer: 0,
+          nextPauseIn: 5 + (i % 4) * 3.5,
           anim,
         });
       }
@@ -80,6 +84,24 @@ export function buildMegaCrowd(scene: THREE.Scene): MegaCrowdSystem {
   return {
     update(dt: number) {
       for (const w of walkers) {
+        // Natural walk <-> idle pause cycle so NPCs feel alive instead of robotic loops
+        if (w.idleTimer > 0) {
+          w.idleTimer -= dt;
+          if (w.idleTimer <= 0) {
+            w.anim?.setWalking(true);
+            w.nextPauseIn = 6 + Math.random() * 6;
+          }
+          w.anim?.update(dt);
+          continue;
+        }
+        w.nextPauseIn -= dt;
+        if (w.nextPauseIn <= 0) {
+          w.idleTimer = 2.2 + Math.random() * 2.5;
+          w.anim?.setWalking(false);
+          w.anim?.update(dt);
+          continue;
+        }
+
         w.t = (w.t + dt * w.speed) % 1;
         w.curve.getPointAt(w.t, pos);
         w.curve.getTangentAt(w.t, tan).normalize();

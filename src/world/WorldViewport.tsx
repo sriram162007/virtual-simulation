@@ -4,7 +4,11 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { CinemaColorGradeShader } from './cinemaGraphics';
 import {
   Activity,
   Camera,
@@ -23,7 +27,10 @@ import {
   Sun,
   Sunrise,
   Unlock,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { createAmbientAudio, type AmbientAudioController } from './ambientAudio';
 import { AureonFlag } from '../components/AureonFlag';
 import { buildAureonWorld, type AureonWorldInstance } from './sceneBuilder';
 import { MANSION_ROOMS } from './mansionInterior';
@@ -63,6 +70,7 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
   const containerRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<AureonWorldInstance | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const audioRef = useRef<AmbientAudioController | null>(null);
   const qualityRef = useRef<QualityTier>('balanced');
 
   const lerpActiveRef = useRef(false);
@@ -72,7 +80,11 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
   const directorTimeRef = useRef(0);
   const followShameerRef = useRef(false);
   const drivingRef = useRef(false);
+  const hitStopUntilRef = useRef(0);
   const keysRef = useRef<Record<string, boolean>>({});
+  const triggerHitStop = (ms = 85) => {
+    hitStopUntilRef.current = performance.now() + ms;
+  };
   const touchDirRef = useRef({ x: 0, y: 0 });
 
   const [engineMode, setEngineMode] = useState<'3d' | 'cinema'>('3d');
@@ -97,6 +109,8 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
   const [loading, setLoading] = useState(true);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [fps, setFps] = useState(0);
+  const [audioOn, setAudioOn] = useState(false);
+  const [gpuStats, setGpuStats] = useState({ calls: 0, tris: 0, tex: 0, geos: 0 });
   const [showStats, setShowStats] = useState(false);
   const [assetStatus, setAssetStatus] = useState<AssetStatusSnapshot>(() => getAssetStatus());
 
@@ -164,11 +178,19 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
 
   const toggleVaultDoor = () => {
     const next = !vaultOpen;
+    triggerHitStop(75);
     setVaultOpen(next);
     worldRef.current?.setVaultOpen(next);
     if (activeLandmark !== 'currency') {
       flyToLandmark('currency');
     }
+  };
+
+  const toggleAmbientAudio = () => {
+    if (!audioRef.current) {
+      audioRef.current = createAmbientAudio();
+    }
+    setAudioOn(audioRef.current.toggle());
   };
 
   const toggleFollowShameer = () => {
@@ -328,8 +350,8 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.toneMappingExposure = 1.05;
     container.appendChild(renderer.domElement);
 
     const camera = new THREE.PerspectiveCamera(44, width / height, 0.4, 1200);
@@ -368,10 +390,26 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(1, Math.floor(width / 2)), Math.max(1, Math.floor(height / 2))),
       0.1,
-      0.28,
-      1.2
+      0.25,
+      1.25
     );
     composer.addPass(bloomPass);
+    // Ultra-subtle Depth of Field (BokehPass) — keeps ZCloud HQ sign & hero skyline RAZOR-SHARP!
+    const bokehPass = new BokehPass(world.scene, camera, {
+      focus: 104.0,
+      aperture: 0.000022,
+      maxblur: 0.0012,
+    });
+    bokehPass.enabled = false;
+    composer.addPass(bokehPass);
+    // Custom GLSL Rose-Gold / Teal Cinema Colour Grade + Soft Vignette
+    const colorGradePass = new ShaderPass(CinemaColorGradeShader);
+    colorGradePass.enabled = false;
+    composer.addPass(colorGradePass);
+    // SMAA anti-aliasing keeps signs & text razor-sharp!
+    const smaaPass = new SMAAPass();
+    smaaPass.enabled = false;
+    composer.addPass(smaaPass);
     composer.addPass(new OutputPass());
 
     setLoading(false);
@@ -404,13 +442,21 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
 
     const animate = (now: number) => {
       rafId = requestAnimationFrame(animate);
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      const rawDt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
+      // Hit-stop micro-freeze for crisp AAA impact on deals & vault actions
+      const dt = now < hitStopUntilRef.current ? 0 : rawDt;
       elapsed += dt;
       fpsFrames += 1;
-      fpsTimer += dt;
+      fpsTimer += rawDt;
       if (fpsTimer >= 0.5) {
         setFps(Math.round(fpsFrames / fpsTimer));
+        setGpuStats({
+          calls: renderer.info.render.calls,
+          tris: renderer.info.render.triangles,
+          tex: renderer.info.memory.textures,
+          geos: renderer.info.memory.geometries,
+        });
         fpsFrames = 0;
         fpsTimer = 0;
       }
@@ -445,7 +491,14 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
           if (!world.isBlocked(nx, sp.z)) sp.x = nx;
           if (!world.isBlocked(sp.x, nz)) sp.z = nz;
 
-          const onPortico = sp.x > -20 && sp.x < 0 && sp.z > 8.5 && sp.z < 30.5;
+          // Smoothly rotate Shameer to face his walking direction
+          const targetYaw = Math.atan2(moveVec.x, moveVec.z);
+          let diff = targetYaw - world.shameerGroup.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          world.shameerGroup.rotation.y += diff * Math.min(1, dt * 10);
+
+          const onPortico = sp.x > -20 && sp.x < 0 && sp.z > 8.5 && sp.z < 24.5;
           sp.y = THREE.MathUtils.lerp(sp.y, onPortico ? 0.35 : 0.02, 0.25);
 
           if (followShameerRef.current) {
@@ -514,6 +567,8 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
       }
 
       controls.update();
+      world.updateShadowTarget(controls.target.x, controls.target.z);
+      audioRef.current?.update(camera.position.x, camera.position.z);
 
       // ZERO-LAG adaptive rendering path: direct forward render in PERF & BALANCED!
       // Only run heavy multi-pass EffectComposer + UnrealBloomPass in CINEMA tier.
@@ -529,10 +584,17 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
       }
       if (q === 'cinema') {
         bloomPass.enabled = true;
-        bloomPass.strength = 0.12;
+        bloomPass.strength = 0.08;
+        // Keep BokehPass & SMAAPass bypassed so AMD 2 GB iGPU stays responsive (zero "Page unresponsive"!)
+        bokehPass.enabled = false;
+        colorGradePass.enabled = true;
+        smaaPass.enabled = false;
         composer.render();
       } else {
         bloomPass.enabled = false;
+        bokehPass.enabled = false;
+        colorGradePass.enabled = false;
+        smaaPass.enabled = false;
         renderer.render(world.scene, camera);
       }
     };
@@ -545,6 +607,8 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
       composer.dispose();
       world.dispose();
       renderer.dispose();
+      audioRef.current?.dispose();
+      audioRef.current = null;
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
       }
@@ -740,11 +804,23 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
               </button>
 
               <button
+                onClick={toggleAmbientAudio}
+                title="Toggle location-based ambient sound (ocean, city, beach club, rotor)"
+                className={`px-2 py-1.5 rounded-xl backdrop-blur-xl border text-[10px] font-mono-num flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
+                  audioOn
+                    ? 'bg-amber-400/20 border-amber-400/50 text-amber-200'
+                    : 'bg-[#070b14]/82 border-white/10 text-slate-300 hover:text-white'
+                }`}
+              >
+                {audioOn ? <Volume2 className="w-3 h-3 shrink-0" /> : <VolumeX className="w-3 h-3 shrink-0" />}
+              </button>
+
+              <button
                 onClick={() => setShowStats((v) => !v)}
                 title="Toggle FPS & Real Asset Status"
                 className={`px-2 py-1.5 rounded-xl backdrop-blur-xl border text-[10px] font-mono-num flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
                   showStats
-                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                    ? 'bg-emerald-950/90 border-emerald-400/70 text-emerald-300'
                     : 'bg-[#070b14]/82 border-white/10 text-slate-300 hover:text-white'
                 }`}
               >
@@ -776,9 +852,27 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
             <div className="absolute top-[60px] left-3 z-30 w-64 rounded-2xl bg-[#070b14]/92 backdrop-blur-xl border border-white/15 p-3.5 text-[11px] space-y-2 shadow-2xl">
               <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
                 <span className="font-semibold text-white uppercase tracking-wider text-[10px]">
-                  Pipeline Status
+                  GPU Profiler &amp; Assets
                 </span>
                 <span className="font-mono-num text-emerald-300 font-bold">{fps} FPS · {quality}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 py-1 border-b border-white/10 font-mono-num text-[10px]">
+                <div className="bg-white/5 rounded-lg px-2 py-1 flex justify-between">
+                  <span className="text-slate-400">Calls</span>
+                  <span className="text-cyan-300 font-semibold">{gpuStats.calls}</span>
+                </div>
+                <div className="bg-white/5 rounded-lg px-2 py-1 flex justify-between">
+                  <span className="text-slate-400">Tris</span>
+                  <span className="text-amber-300 font-semibold">{(gpuStats.tris / 1000).toFixed(1)}K</span>
+                </div>
+                <div className="bg-white/5 rounded-lg px-2 py-1 flex justify-between">
+                  <span className="text-slate-400">Textures</span>
+                  <span className="text-purple-300 font-semibold">{gpuStats.tex}</span>
+                </div>
+                <div className="bg-white/5 rounded-lg px-2 py-1 flex justify-between">
+                  <span className="text-slate-400">Geos</span>
+                  <span className="text-emerald-300 font-semibold">{gpuStats.geos}</span>
+                </div>
               </div>
               <div className="space-y-1">
                 {(Object.keys(assetStatus.models) as ModelSlot[]).map((slot) => {
@@ -943,6 +1037,19 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
                 </button>
 
                 <button
+                  onClick={toggleFollowShameer}
+                  title="Walk Shameer around Virex Bay using WASD / Arrow Keys / Shift Sprint"
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-all ${
+                    followShameer
+                      ? 'bg-emerald-500/30 text-emerald-100 border-emerald-400 shadow-lg'
+                      : 'bg-[#0b101b] text-emerald-300 border-emerald-400/40 hover:bg-emerald-500/20'
+                  }`}
+                >
+                  <Footprints className="w-3.5 h-3.5" />
+                  {followShameer ? 'Walking (WASD)' : 'Play Shameer'}
+                </button>
+
+                <button
                   onClick={() => setShowExploreControls((v) => !v)}
                   title="Show optional manual Drive / Walk controls"
                   className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-all ${
@@ -956,33 +1063,18 @@ export function WorldViewport({ onOpenScript, onOpenVault }: WorldViewportProps)
                 </button>
 
                 {(showExploreControls || driving || followShameer) && (
-                  <>
-                    <button
-                      onClick={toggleDriving}
-                      title="Drive Hypercar across the Mega City (Press F)"
-                      className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-all ${
-                        driving
-                          ? 'bg-cyan-500/30 text-cyan-100 border-cyan-400'
-                          : 'bg-[#0b101b] text-cyan-200 border-white/20 hover:border-cyan-400'
-                      }`}
-                    >
-                      <Car className="w-3.5 h-3.5" />
-                      {driving ? `Exit Car (${speedKmh} km/h)` : 'Drive (F)'}
-                    </button>
-
-                    <button
-                      onClick={toggleFollowShameer}
-                      title="Walk Shameer around Virex Bay using WASD / Arrow keys"
-                      className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-all ${
-                        followShameer
-                          ? 'bg-purple-500/30 text-purple-100 border-purple-400/60 shadow-[0_0_16px_rgba(168,85,247,0.3)]'
-                          : 'bg-[#070b14]/82 text-slate-200 border-white/15 hover:border-purple-400/40'
-                      }`}
-                    >
-                      <Footprints className="w-3.5 h-3.5" />
-                      {followShameer ? 'WASD Walk ON' : 'Follow Shameer'}
-                    </button>
-                  </>
+                  <button
+                    onClick={toggleDriving}
+                    title="Drive Hypercar across the Mega City (Press F)"
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-all ${
+                      driving
+                        ? 'bg-cyan-500/30 text-cyan-100 border-cyan-400'
+                        : 'bg-[#0b101b] text-cyan-200 border-white/20 hover:border-cyan-400'
+                    }`}
+                  >
+                    <Car className="w-3.5 h-3.5" />
+                    {driving ? `Exit Car (${speedKmh} km/h)` : 'Drive (F)'}
+                  </button>
                 )}
 
                 <div className="flex items-center flex-nowrap gap-1 overflow-x-auto max-w-full rounded-xl bg-[#070b14]/82 backdrop-blur-xl border border-white/10 p-1">

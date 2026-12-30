@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SHAMEERVERSE — Photorealistic GLB Luxury 3D</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 + OrbitControls + GLTFLoader + DRACOLoader + RGBELoader -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
+
+  <style>
+    :root {
+      --bg-deep: #0b0e1a;
+      --gold: #e0b940;
+      --glass-bg: rgba(9, 13, 24, 0.72);
+      --glass-border: rgba(224, 185, 64, 0.24);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background-color: var(--bg-deep); font-family: 'Inter', sans-serif; color: #f1f5f9;
+    }
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; touch-action: none; }
+    .cinema-vignette {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      background: radial-gradient(circle at center, transparent 56%, rgba(5, 7, 15, 0.58) 100%);
+    }
+    #reel-mask { position: fixed; inset: 0; z-index: 4; pointer-events: none; display: none; align-items: center; justify-content: center; }
+    #reel-mask.active { display: flex; }
+    #reel-frame {
+      height: 94vh; aspect-ratio: 9 / 16;
+      border: 1.5px solid rgba(224, 185, 64, 0.72); border-radius: 16px;
+      box-shadow: 0 0 0 9999px rgba(4, 6, 14, 0.84), 0 0 40px rgba(168, 85, 247, 0.18);
+    }
+    .glass-panel {
+      background: var(--glass-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 42px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .custom-scroll::-webkit-scrollbar { width: 4px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(224, 185, 64, 0.35); border-radius: 999px; }
+    .district-btn { transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .district-btn:hover { border-color: rgba(224, 185, 64, 0.5); background: rgba(224, 185, 64, 0.08); transform: translateX(3px); }
+    .district-btn.active {
+      border-color: #e0b940;
+      background: linear-gradient(90deg, rgba(224, 185, 64, 0.18) 0%, rgba(168, 85, 247, 0.12) 100%);
+      box-shadow: 0 0 18px rgba(224, 185, 64, 0.2);
+    }
+    #labels-layer { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+    .landmark-label { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer; transition: opacity 0.25s ease; white-space: nowrap; }
+    .label-pill {
+      background: rgba(8, 11, 20, 0.84); backdrop-filter: blur(8px);
+      border: 1px solid rgba(224, 185, 64, 0.45); border-radius: 6px; padding: 3px 8px;
+      font-size: 9.5px; letter-spacing: 0.07em; font-family: 'JetBrains Mono', monospace; color: #f8fafc;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .label-stem { width: 1px; height: 14px; margin: 0 auto; }
+    .toggle-btn { transition: all 0.2s ease; border: 1px solid rgba(255, 255, 255, 0.12); }
+    .toggle-btn.active { background: rgba(34, 211, 238, 0.16); border-color: rgba(34, 211, 238, 0.72); color: #67e8f9; }
+    .atmo-btn.active { background: rgba(224, 185, 64, 0.22); border-color: #e0b940; color: #fde68a; }
+    .hud-hidden { opacity: 0 !important; pointer-events: none !important; }
+    .hud-transition { transition: opacity 0.3s ease; }
+    .sidebar-panel { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease; }
+    @media (max-width: 767px) { .sidebar-panel.closed { transform: translateX(-110%); } }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div class="cinema-vignette"></div>
+  <div id="reel-mask"><div id="reel-frame"></div></div>
+  <div id="labels-layer" class="hud-transition"></div>
+
+  <!-- Local file:// CORS notice (only shown if opened directly without HTTP server) -->
+  <div id="cors-banner" class="hidden fixed top-[74px] right-3 z-40 glass-panel rounded-xl px-3.5 py-2.5 border-rose-400/50 max-w-xs text-[11px] text-rose-200 font-mono-tech">
+    Open via <span class="text-amber-300">http://localhost:5173/shameerverse_luxury.html</span> so GLB &amp; HDRI files load!
+  </div>
+
+  <!-- Reel Tour Pill -->
+  <div id="tour-pill" class="fixed top-[72px] left-1/2 -translate-x-1/2 z-30 hidden glass-panel rounded-full px-4 py-1.5 flex items-center gap-3 border-amber-400/50">
+    <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+    <span id="tour-label" class="font-mono-tech text-[11px] tracking-wider text-amber-200 whitespace-nowrap">Virex Bay · Amethyst Spire</span>
+    <div class="w-24 h-1 rounded-full bg-white/15 overflow-hidden">
+      <div id="tour-progress" class="h-full bg-gradient-to-r from-amber-400 via-purple-400 to-cyan-400" style="width: 0%"></div>
+    </div>
+    <span id="tour-time" class="font-mono-tech text-[10px] text-slate-300">0s</span>
+  </div>
+
+  <!-- Header -->
+  <header id="hud-header" class="hud-transition fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none flex-nowrap">
+    <div class="glass-panel rounded-xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto shrink-0">
+      <button id="mobile-sidebar-toggle" class="md:hidden p-1.5 rounded-lg border border-amber-400/40 text-amber-300" aria-label="Toggle Panel">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </button>
+      <div class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_12px_#e0b940] animate-pulse hidden sm:block"></div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-[15px] font-semibold tracking-[0.22em] text-white whitespace-nowrap">SHAMEERVERSE</h1>
+          <span class="hidden sm:inline-block font-mono-tech text-[9px] px-1.5 py-0.5 rounded bg-emerald-400/15 text-emerald-300 border border-emerald-400/35 whitespace-nowrap">GLB + HDRI</span>
+        </div>
+        <p class="font-mono-tech text-[9px] text-slate-300/80 tracking-wider whitespace-nowrap hidden sm:block">SOVEREIGN REPUBLIC OF AUREON • VIREX BAY • ◈ 1,000</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 pointer-events-auto flex-nowrap whitespace-nowrap">
+      <div class="hidden xl:flex glass-panel rounded-xl px-2.5 py-2 items-center gap-2 font-mono-tech text-[10px] text-slate-300">
+        <span>ASSETS: <strong id="asset-counter" class="text-emerald-300">0/10</strong></span>
+        <span class="text-slate-600">|</span>
+        <span>HDRI: <strong id="hdri-status" class="text-amber-300">LOADING</strong></span>
+        <span class="text-slate-600">|</span>
+        <span>FPS: <strong id="fps-counter" class="text-cyan-300">60</strong></span>
+      </div>
+      <button id="btn-tour" class="glass-panel rounded-xl px-3 py-2 text-[11px] font-mono-tech font-medium bg-amber-500/20 text-amber-200 hover:bg-amber-400/30 border border-amber-400/60 transition flex items-center gap-1.5">
+        <span id="tour-btn-icon">▶</span><span id="tour-btn-text">30s Reel</span>
+      </button>
+      <div class="hidden sm:flex glass-panel rounded-xl p-1 items-center gap-0.5">
+        <button data-aspect="16:9" class="aspect-btn active rounded-lg px-2 py-1 text-[10px] font-mono-tech bg-cyan-400/20 text-cyan-200 border border-cyan-400/60">16:9</button>
+        <button data-aspect="9:16" class="aspect-btn rounded-lg px-2 py-1 text-[10px] font-mono-tech text-slate-300 border border-transparent hover:text-white">9:16</button>
+      </div>
+      <button id="btn-hide-hud" class="glass-panel rounded-xl px-2.5 py-2 text-[10px] font-mono-tech text-slate-200 hover:text-white border border-white/15">Hide (H)</button>
+      <button id="btn-overview" class="glass-panel rounded-xl px-2.5 py-2 text-[10px] font-mono-tech text-cyan-300 hover:bg-cyan-400/15 border border-cyan-400/40">⌂ <span class="hidden sm:inline">Reset</span></button>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="sidebar-panel hud-transition fixed top-[72px] bottom-3 left-3 z-20 w-[274px] sm:w-[294px] flex flex-col gap-2.5 pointer-events-none">
+    <div class="glass-panel rounded-2xl p-3 flex-1 min-h-0 flex flex-col pointer-events-auto">
+      <div class="flex items-center justify-between mb-2 pb-2 border-b border-white/10">
+        <span class="font-mono-tech text-[10px] tracking-[0.16em] text-amber-300 uppercase">Aureon Districts</span>
+        <span class="font-mono-tech text-[9px] text-emerald-300">REAL GLBs</span>
+      </div>
+      <div id="district-list" class="space-y-1.5 overflow-y-auto custom-scroll pr-1 flex-1"></div>
+    </div>
+
+    <div id="spec-card" class="glass-panel rounded-2xl p-3 pointer-events-auto border-amber-400/25">
+      <div class="flex items-center justify-between mb-1">
+        <div class="flex items-center gap-2">
+          <span id="spec-dot" class="w-2 h-2 rounded-full bg-purple-400"></span>
+          <h2 id="spec-title" class="text-[11px] font-semibold tracking-wider text-white uppercase">Downtown Core</h2>
+        </div>
+        <span id="spec-code" class="font-mono-tech text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-amber-300 border border-amber-400/30">ZONE-01</span>
+      </div>
+      <p id="spec-role" class="text-[10.5px] text-slate-300 leading-relaxed mb-2">
+        Anchored by the winged Amethyst Spire, circular monorail, ZCloud HQ, real Shameer 3D scan, and parked hypercar.glb.
+      </p>
+      <div class="space-y-1 text-[9.5px] font-mono-tech">
+        <div class="flex justify-between gap-2 bg-white/[0.03] rounded-lg px-2 py-1 border border-white/5">
+          <span class="text-slate-400 shrink-0">GLB Assets</span>
+          <span id="spec-glb" class="text-emerald-300 text-right">shameer · hypercar · helicopter</span>
+        </div>
+        <div class="flex justify-between gap-2 bg-white/[0.03] rounded-lg px-2 py-1 border border-white/5">
+          <span class="text-slate-400 shrink-0">Lighting</span>
+          <span id="spec-trigger" class="text-amber-200 text-right">CC0 1K HDRI + ACES Filmic</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom-Right Controls -->
+  <div id="hud-controls" class="hud-transition fixed bottom-3 right-3 z-20 flex flex-col items-end gap-2 pointer-events-none">
+    <div class="glass-panel rounded-xl p-1 flex items-center gap-1 pointer-events-auto">
+      <span class="font-mono-tech text-[9px] text-slate-400 px-1.5 hidden sm:inline">SKY</span>
+      <button data-atmo="twilight" class="atmo-btn active rounded-lg px-2.5 py-1.5 text-[10px] font-mono-tech border border-transparent text-slate-200">Twilight</button>
+      <button data-atmo="golden" class="atmo-btn rounded-lg px-2.5 py-1.5 text-[10px] font-mono-tech border border-transparent text-slate-300">Golden</button>
+      <button data-atmo="night" class="atmo-btn rounded-lg px-2.5 py-1.5 text-[10px] font-mono-tech border border-transparent text-slate-300">Night</button>
+      <button data-atmo="blueprint" class="atmo-btn rounded-lg px-2.5 py-1.5 text-[10px] font-mono-tech border border-transparent text-slate-300">Blueprint</button>
+    </div>
+    <div class="glass-panel rounded-xl p-1 flex flex-wrap justify-end items-center gap-1 pointer-events-auto">
+      <button id="toggle-wireframe" class="toggle-btn rounded-lg px-2.5 py-1.5 text-[10px] font-mono-tech text-slate-200 flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>Wireframe
+      </button>
+      <button id="toggle-traffic" class="toggle-btn active rounded-lg px-2.5 py-1.5 text-[10px] font-mono-tech text-slate-200 flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Traffic
+      </button>
+      <button id="toggle-grid" class="toggle-btn active rounded-lg px-2.5 py-1.5 text-[10px] font-mono-tech text-slate-200 flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-purple-400"></span>Labels
+      </button>
+    </div>
+  </div>
+
+  <div id="hud-hint" class="hud-transition fixed bottom-3 left-1/2 -translate-x-1/2 z-10 hidden xl:flex glass-panel rounded-full px-3.5 py-1.5 font-mono-tech text-[9px] text-slate-300/80 tracking-wider pointer-events-none">
+    DRAG TO ORBIT • SCROLL TO ZOOM • PRESS [H] TO RECORD CLEAN REEL
+  </div>
+
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.getElementById('cors-banner').classList.remove('hidden');
+    }
+
+    // --------------------------------------------------------------------------
+    // 1. PROCEDURAL TEXTURES FOR HERO LANDMARKS
+    // --------------------------------------------------------------------------
+    function makeWindowTexture(variant) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+      const ctx = c.getContext('2d');
+      const palettes = {
+        obsidian: ['#0f172a', '#1e293b', ['#ffe5b4', '#ffd08a', '#bae6fd', '#64748b']],
+        cyan:     ['#0b1a2e', '#132a45', ['#7dd3fc', '#e0f2fe', '#ffe4b5', '#38bdf8']],
+        gold:     ['#1b1815', '#2a241d', ['#fde68a', '#f5d08a', '#fff3c4', '#fbbf24']],
+        violet:   ['#17112b', '#221940', ['#e9d5ff', '#c084fc', '#fde68a', '#7dd3fc']],
+      };
+      const [bg1, bg2, lights] = palettes[variant] || palettes.obsidian;
+      const grad = ctx.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0, bg1); grad.addColorStop(1, bg2);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 512);
+      const cols = 10, rows = 28, cw = 256 / cols, rh = 512 / rows;
+      for (let r = 0; r < rows; r++) {
+        const floorLit = (r * 7) % 5 !== 0;
+        for (let col = 0; col < cols; col++) {
+          const seed = Math.sin(r * 12.9898 + col * 78.233) * 43758.5453;
+          const rand = seed - Math.floor(seed);
+          if (floorLit && rand > 0.36) {
+            ctx.fillStyle = lights[Math.floor(rand * lights.length)];
+            ctx.globalAlpha = 0.28 + (rand - 0.36) * 1.1;
+          } else {
+            ctx.fillStyle = '#080e1a'; ctx.globalAlpha = 0.68;
+          }
+          ctx.fillRect(col * cw + 3, r * rh + 3, cw - 6, rh - 6);
+        }
+        ctx.globalAlpha = 0.45; ctx.fillStyle = '#090e18'; ctx.fillRect(0, r * rh, 256, 2);
+      }
+      ctx.globalAlpha = 1;
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makeZCloudSignTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#070b14'; ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = '#e0b940'; ctx.lineWidth = 4; ctx.strokeRect(4, 4, 504, 120);
+      const g = ctx.createLinearGradient(0, 0, 512, 0);
+      g.addColorStop(0, '#f5d08a'); g.addColorStop(0.5, '#67e8f9'); g.addColorStop(1, '#e0b940');
+      ctx.fillStyle = g; ctx.font = 'bold 48px Inter, Arial, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('ZCLOUD DIGITECH', 256, 56);
+      ctx.fillStyle = '#94a3b8'; ctx.font = '600 14px JetBrains Mono, monospace';
+      ctx.fillText('GLOBAL HQ · VIREX BAY · AUREON', 256, 98);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeAureonFlagTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 300;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0a0d16'; ctx.fillRect(0, 0, 512, 300);
+      ctx.strokeStyle = '#e0b940'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(0, 28); ctx.lineTo(256, 150); ctx.lineTo(0, 272); ctx.stroke();
+      ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(0, 150); ctx.lineTo(512, 150); ctx.stroke();
+      ctx.save(); ctx.translate(290, 150);
+      ctx.beginPath(); ctx.moveTo(0, -68); ctx.lineTo(44, 0); ctx.lineTo(0, 68); ctx.lineTo(-44, 0); ctx.closePath();
+      const cg = ctx.createLinearGradient(0, -68, 0, 68);
+      cg.addColorStop(0, '#e9d5ff'); cg.addColorStop(0.5, '#a855f7'); cg.addColorStop(1, '#581c87');
+      ctx.fillStyle = cg; ctx.fill(); ctx.strokeStyle = '#f5d08a'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.restore();
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeBanknoteTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 240;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 512, 240);
+      g.addColorStop(0, '#101524'); g.addColorStop(0.5, '#1d1633'); g.addColorStop(1, '#0c1622');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 240);
+      ctx.strokeStyle = '#e0b940'; ctx.lineWidth = 8; ctx.strokeRect(10, 10, 492, 220);
+      ctx.fillStyle = '#f5d08a'; ctx.font = 'bold 54px Inter, Arial, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('◈ 1,000', 256, 118);
+      ctx.fillStyle = '#67e8f9'; ctx.font = '600 18px JetBrains Mono, monospace';
+      ctx.fillText('AUREON CREDIT · SOVEREIGN RESERVE', 256, 168);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeSkyDomeTexture(topHex, midHex, botHex) {
+      const c = document.createElement('canvas'); c.width = 32; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, topHex); g.addColorStop(0.46, midHex); g.addColorStop(0.54, botHex); g.addColorStop(1, topHex);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 256);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // --------------------------------------------------------------------------
+    // 2. DATA & ATMOSPHERES (WITH REAL CC0 HDRIs)
+    // --------------------------------------------------------------------------
+    const DISTRICTS = [
+      {
+        id: 'downtown', code: 'ZONE-01', name: 'Downtown Core',
+        landmarks: 'Amethyst Spire • Monorail • ZCloud HQ', color: '#a855f7',
+        role: 'Anchored by the winged Amethyst Spire, circular monorail, ZCloud HQ, real Shameer 3D scan, and parked hypercar.glb.',
+        glb: 'shameer · hypercar · helicopter', trigger: 'CC0 1K HDRI + ACES Filmic',
+        target: new THREE.Vector3(0, 18, -2), camPos: new THREE.Vector3(6, 36, 98)
+      },
+      {
+        id: 'shameer', code: 'HERO', name: 'Shameer × ZCloud HQ',
+        landmarks: 'Real 3D Scan • Hypercar • Lobby', color: '#f5d08a',
+        role: 'Close-up hero portrait shot of real shameer.glb beside hypercar.glb in front of ZCLOUD DIGITECH Global HQ.',
+        glb: 'shameer.glb · hypercar.glb · NPCs', trigger: 'Golden Key Rim Lighting',
+        target: new THREE.Vector3(18, 2.5, -1.5), camPos: new THREE.Vector3(15.5, 3.6, 10.5)
+      },
+      {
+        id: 'estate', code: 'ZONE-02', name: "Shameer's Private Estate",
+        landmarks: 'Mega Mansion • Infinity Pool • Palms', color: '#e0b940',
+        role: 'Exclusive coastal compound featuring the tiered Luxury Mega Mansion, infinity pool deck, and real palm.glb groves.',
+        glb: 'palm.glb · marble PBR', trigger: 'Waterfront Terrace',
+        target: new THREE.Vector3(-48, 5, 22), camPos: new THREE.Vector3(-90, 28, 66)
+      },
+      {
+        id: 'marina', code: 'ZONE-03', name: 'Virex Bay & Marina',
+        landmarks: 'Real yacht.glb • Piers • Harbor', color: '#22d3ee',
+        role: 'Calm twilight harbor with illuminated marina piers and real Draco-optimized yacht.glb superyachts gently bobbing.',
+        glb: 'yacht.glb · sand PBR', trigger: 'Harbor Reflections',
+        target: new THREE.Vector3(-4, 3, 52), camPos: new THREE.Vector3(34, 22, 98)
+      },
+      {
+        id: 'nightlife', code: 'ZONE-04', name: 'Vault & Nightlife Strip',
+        landmarks: 'Currency Vault • Club • Beach Pub', color: '#f472b6',
+        role: 'Open-air circular Currency Vault colonnade displaying the ◈ 1,000 note, flanked by Rooftop Club and Beach & Pub.',
+        glb: 'npc_exec_woman.glb · Vault', trigger: '◈ 1,000 Note · Bullion',
+        target: new THREE.Vector3(44, 6, 22), camPos: new THREE.Vector3(64, 15, 48)
+      },
+      {
+        id: 'residential', code: 'ZONE-05', name: 'Central Park & Villas',
+        landmarks: 'Skyscrapers • Park • Villas', color: '#2dd4bf',
+        role: 'Flanking skyline towers (skyscrapers.glb, tower_fins.glb, tower_ribbon.glb) framing Central Park and luxury villas.',
+        glb: 'skyscrapers · tower_fins · ribbon', trigger: 'Open Ocean Horizon',
+        target: new THREE.Vector3(18, 4, -46), camPos: new THREE.Vector3(64, 30, -86)
+      }
+    ];
+
+    const LABEL_ANCHORS = [
+      { text: 'AMETHYST SPIRE', districtId: 'downtown', pos: new THREE.Vector3(0, 56, 0), color: '#c084fc' },
+      { text: 'ZCLOUD DIGITECH HQ', districtId: 'shameer', pos: new THREE.Vector3(18, 30, -10), color: '#22d3ee' },
+      { text: 'SHAMEER × HYPERCAR', districtId: 'shameer', pos: new THREE.Vector3(16.2, 5.2, 0.2), color: '#f5d08a' },
+      { text: 'SAUCER HELIPAD', districtId: 'downtown', pos: new THREE.Vector3(-22, 24, -10), color: '#f5d08a' },
+      { text: 'FLAG OF AUREON', districtId: 'downtown', pos: new THREE.Vector3(-14, 18, 12), color: '#e0b940' },
+      { text: 'MEGA MANSION', districtId: 'estate', pos: new THREE.Vector3(-48, 14, 18), color: '#e0b940' },
+      { text: 'VIREX BAY MARINA', districtId: 'marina', pos: new THREE.Vector3(-6, 8, 54), color: '#22d3ee' },
+      { text: 'CURRENCY VAULT', districtId: 'nightlife', pos: new THREE.Vector3(44, 15, 22), color: '#e0b940' },
+      { text: 'ROOFTOP CLUB', districtId: 'nightlife', pos: new THREE.Vector3(56, 20, 4), color: '#f472b6' },
+      { text: 'CENTRAL PARK', districtId: 'residential', pos: new THREE.Vector3(8, 7, -42), color: '#2dd4bf' }
+    ];
+
+    const ATMOSPHERES = {
+      twilight: {
+        hdr: '/env/twilight.hdr', skyTop: '#23203d', skyMid: '#785a7c', skyBot: '#f5b89e',
+        fog: 0x3f334f, fogDensity: 0.0026, ambient: 0xd8c3e8, ambientInt: 0.72,
+        sun: 0xffc6a6, sunInt: 1.55, sunPos: new THREE.Vector3(70, 42, -90),
+        rim: 0x7dd3fc, rimInt: 0.75, water: 0x0c2238, wireDefault: false
+      },
+      golden: {
+        hdr: '/env/golden_hour.hdr', skyTop: '#31456b', skyMid: '#b87654', skyBot: '#ffd996',
+        fog: 0x9c6d4e, fogDensity: 0.0024, ambient: 0xffe2be, ambientInt: 0.85,
+        sun: 0xffd180, sunInt: 1.85, sunPos: new THREE.Vector3(96, 36, -60),
+        rim: 0xfde68a, rimInt: 0.65, water: 0x0d3a54, wireDefault: false
+      },
+      night: {
+        hdr: '/env/night_city.hdr', skyTop: '#040712', skyMid: '#0b1428', skyBot: '#182442',
+        fog: 0x070d1c, fogDensity: 0.0034, ambient: 0x5c7ec4, ambientInt: 0.48,
+        sun: 0x93c5fd, sunInt: 0.85, sunPos: new THREE.Vector3(-45, 58, -60),
+        rim: 0xa855f7, rimInt: 1.05, water: 0x030b18, wireDefault: false
+      },
+      blueprint: {
+        hdr: '/env/twilight.hdr', skyTop: '#040812', skyMid: '#071020', skyBot: '#09182e',
+        fog: 0x060a12, fogDensity: 0.004, ambient: 0x8fb8ff, ambientInt: 0.55,
+        sun: 0x00e5ff, sunInt: 0.8, sunPos: new THREE.Vector3(60, 90, 50),
+        rim: 0x9d4edd, rimInt: 0.6, water: 0x061b2e, wireDefault: true
+      }
+    };
+
+    // --------------------------------------------------------------------------
+    // 3. THREE.JS CORE SETUP (ACES FILMIC + PMREM HDRI + DRACO GLTFLOADER)
+    // --------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(ATMOSPHERES.twilight.fog, ATMOSPHERES.twilight.fogDensity);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.2, 950);
+    const defaultCamPos = new THREE.Vector3(6, 36, 98);
+    const defaultTarget = new THREE.Vector3(0, 18, -2);
+    camera.position.copy(defaultCamPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'default' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI / 2 - 0.025;
+    controls.minDistance = 4;
+    controls.maxDistance = 260;
+    controls.target.copy(defaultTarget);
+
+    // PMREM + RGBELoader for genuine CC0 outdoor HDRIs
+    const pmremGen = new THREE.PMREMGenerator(renderer);
+    pmremGen.compileEquirectangularShader();
+    const rgbeLoader = new THREE.RGBELoader();
+    let currentEnvRT = null;
+
+    function loadHDRI(url, label) {
+      const statusEl = document.getElementById('hdri-status');
+      if (statusEl) statusEl.textContent = 'LOAD';
+      rgbeLoader.load(
+        url,
+        (tex) => {
+          const rt = pmremGen.fromEquirectangular(tex);
+          if (currentEnvRT) currentEnvRT.dispose();
+          currentEnvRT = rt;
+          scene.environment = rt.texture;
+          tex.dispose();
+          if (statusEl) statusEl.textContent = label.toUpperCase();
+        },
+        undefined,
+        () => {
+          if (statusEl) statusEl.textContent = 'FALLBACK';
+        }
+      );
+    }
+
+    // GLTFLoader + DRACOLoader
+    const dracoLoader = new THREE.DRACOLoader();
+    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.4.1/');
+    const gltfLoader = new THREE.GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
+
+    let loadedAssets = 0;
+    const TOTAL_ASSETS = 10;
+    function markAssetLoaded() {
+      loadedAssets++;
+      const el = document.getElementById('asset-counter');
+      if (el) el.textContent = `${loadedAssets}/${TOTAL_ASSETS}`;
+    }
+
+    function normalizeGLB(root, targetHeight, groundY = 0) {
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const h = Math.max(size.y, 0.001);
+      const s = targetHeight / h;
+      root.scale.setScalar(s);
+      root.updateMatrixWorld(true);
+      const box2 = new THREE.Box3().setFromObject(root);
+      root.position.y += groundY - box2.min.y;
+      root.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+    }
+
+    function loadGLB(url, targetHeight, groundY, onReady) {
+      gltfLoader.load(
+        url,
+        (gltf) => {
+          const root = gltf.scene;
+          normalizeGLB(root, targetHeight, groundY);
+          markAssetLoaded();
+          onReady(root, gltf.animations || []);
+        },
+        undefined,
+        () => { /* Keep procedural fallback silently */ }
+      );
+    }
+
+    // Sky Dome
+    const skyDomeMat = new THREE.MeshBasicMaterial({
+      map: makeSkyDomeTexture(ATMOSPHERES.twilight.skyTop, ATMOSPHERES.twilight.skyMid, ATMOSPHERES.twilight.skyBot),
+      side: THREE.BackSide, fog: false
+    });
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(420, 24, 16), skyDomeMat));
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(ATMOSPHERES.twilight.ambient, ATMOSPHERES.twilight.ambientInt);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(ATMOSPHERES.twilight.sun, ATMOSPHERES.twilight.sunInt);
+    dirLight.position.copy(ATMOSPHERES.twilight.sunPos);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    scene.add(dirLight);
+    const rimLight = new THREE.DirectionalLight(ATMOSPHERES.twilight.rim, ATMOSPHERES.twilight.rimInt);
+    rimLight.position.set(-70, 50, 60);
+    scene.add(rimLight);
+
+    // Load initial Twilight HDRI
+    loadHDRI(ATMOSPHERES.twilight.hdr, 'TWILIGHT');
+
+    // Shared PBR textures from /textures/
+    const texLoader = new THREE.TextureLoader();
+    const marbleDiff = texLoader.load('/textures/marble_diff.jpg');
+    marbleDiff.wrapS = marbleDiff.wrapT = THREE.RepeatWrapping; marbleDiff.repeat.set(14, 9);
+    marbleDiff.encoding = THREE.sRGBEncoding;
+    const marbleNor = texLoader.load('/textures/marble_nor.jpg');
+    marbleNor.wrapS = marbleNor.wrapT = THREE.RepeatWrapping; marbleNor.repeat.set(14, 9);
+
+    const sandDiff = texLoader.load('/textures/sand_diff.jpg');
+    sandDiff.wrapS = sandDiff.wrapT = THREE.RepeatWrapping; sandDiff.repeat.set(4, 3);
+    sandDiff.encoding = THREE.sRGBEncoding;
+    const sandNor = texLoader.load('/textures/sand_nor.jpg');
+    sandNor.wrapS = sandNor.wrapT = THREE.RepeatWrapping; sandNor.repeat.set(4, 3);
+
+    const asphaltDiff = texLoader.load('/textures/asphalt_diff.jpg');
+    asphaltDiff.wrapS = asphaltDiff.wrapT = THREE.RepeatWrapping; asphaltDiff.repeat.set(18, 1.5);
+    asphaltDiff.encoding = THREE.sRGBEncoding;
+    const asphaltNor = texLoader.load('/textures/asphalt_nor.jpg');
+    asphaltNor.wrapS = asphaltNor.wrapT = THREE.RepeatWrapping; asphaltNor.repeat.set(18, 1.5);
+
+    // Procedural hero textures
+    const texObsidian = makeWindowTexture('obsidian');
+    const texCyan = makeWindowTexture('cyan');
+    const texGold = makeWindowTexture('gold');
+    const texViolet = makeWindowTexture('violet');
+    const zcloudSignTex = makeZCloudSignTexture();
+    const aureonFlagTex = makeAureonFlagTexture();
+    const banknoteTex = makeBanknoteTexture();
+
+    const matGold = new THREE.MeshStandardMaterial({ color: 0xe0b940, metalness: 0.92, roughness: 0.18 });
+    const matObsidian = new THREE.MeshStandardMaterial({ color: 0x101522, metalness: 0.72, roughness: 0.22 });
+    const matSilver = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 });
+
+    // State
+    let isWireframeMode = false, showTraffic = true, showGridAndLabels = true, hudHidden = false;
+    let tourActive = false, tourElapsed = 0;
+    const TOUR_DURATION = 30;
+    const blueprintMeshes = [], trafficObjects = [], districtZones = {}, rotatingElements = [], bobbingYachts = [], mixers = [];
+    let heliMainRotor = null, heliTailRotor = null, monorailPods = [], flagGeo = null, flagBasePos = null, crystalMesh = null;
+
+    const camAnim = { active: false, startPos: new THREE.Vector3(), endPos: new THREE.Vector3(), startTarget: new THREE.Vector3(), endTarget: new THREE.Vector3(), progress: 0, duration: 1.15 };
+    function flyCameraTo(pos, target) {
+      stopTour();
+      camAnim.startPos.copy(camera.position); camAnim.endPos.copy(pos);
+      camAnim.startTarget.copy(controls.target); camAnim.endTarget.copy(target);
+      camAnim.progress = 0; camAnim.active = true;
+    }
+    controls.addEventListener('start', () => { camAnim.active = false; if (tourActive) stopTour(); });
+
+    function addLuxuryBlock(geometry, position, matOrColor, edgeColor, parent = scene, options = {}) {
+      const mat = (matOrColor && matOrColor.isMaterial)
+        ? matOrColor
+        : new THREE.MeshStandardMaterial({
+            color: matOrColor, metalness: 0.72, roughness: 0.22, transparent: true,
+            opacity: options.solidOpacity !== undefined ? options.solidOpacity : 0.96,
+            emissive: options.emissive || 0x000000, emissiveIntensity: options.emissiveIntensity || 0
+          });
+      if (matOrColor && matOrColor.isMaterial && !mat.transparent) mat.transparent = true;
+      const mesh = new THREE.Mesh(geometry, mat);
+      mesh.position.copy(position);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      parent.add(mesh);
+      const wire = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.75 }));
+      wire.visible = isWireframeMode;
+      mesh.add(wire);
+      blueprintMeshes.push({ mesh, wire, wireOpacity: options.wireOpacity || 0.34, solidOpacity: options.solidOpacity || 0.96 });
+      return mesh;
+    }
+
+    function addDistrictRing(id, x, z, rx, rz, colorHex) {
+      const pts = [];
+      for (let i = 0; i <= 64; i++) {
+        const a = (i / 64) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * rx, 0.22, Math.sin(a) * rz));
+      }
+      const ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.25 }));
+      ring.position.set(x, 0, z);
+      scene.add(ring);
+      districtZones[id] = ring;
+    }
+
+    // --------------------------------------------------------------------------
+    // 4. PBR PENINSULA, ASPHALT ROADS, SANDY COVE & OPEN OCEAN
+    // --------------------------------------------------------------------------
+    const gridGroup = new THREE.Group(); scene.add(gridGroup);
+    const majorGrid = new THREE.GridHelper(280, 44, 0x22d3ee, 0x162944);
+    majorGrid.position.y = 0.04; majorGrid.material.transparent = true; majorGrid.material.opacity = 0.1;
+    gridGroup.add(majorGrid);
+
+    const waterMat = new THREE.MeshStandardMaterial({ color: ATMOSPHERES.twilight.water, metalness: 0.94, roughness: 0.1 });
+    const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(820, 820), waterMat);
+    waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.y = -0.5; scene.add(waterMesh);
+
+    const landMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(168, 1.3, 98),
+      new THREE.MeshStandardMaterial({ map: marbleDiff, normalMap: marbleNor, normalScale: new THREE.Vector2(0.7, 0.7), color: 0x566073, roughness: 0.42, metalness: 0.28 })
+    );
+    landMesh.position.set(0, -0.6, -12); landMesh.receiveShadow = true; scene.add(landMesh);
+
+    // Asphalt coastal boulevard strip
+    const roadMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(160, 7.5),
+      new THREE.MeshStandardMaterial({ map: asphaltDiff, normalMap: asphaltNor, normalScale: new THREE.Vector2(0.8, 0.8), color: 0x242c3b, roughness: 0.28, metalness: 0.4 })
+    );
+    roadMesh.rotation.x = -Math.PI / 2; roadMesh.position.set(0, 0.08, 29); roadMesh.receiveShadow = true; scene.add(roadMesh);
+
+    // Front-right sandy beach cove with real PBR sand_diff + sand_nor
+    const coveSand = new THREE.Mesh(
+      new THREE.CylinderGeometry(18, 21, 0.65, 24),
+      new THREE.MeshStandardMaterial({ map: sandDiff, normalMap: sandNor, color: 0xe6cfa3, roughness: 0.94 })
+    );
+    coveSand.position.set(42, -0.32, 36); coveSand.receiveShadow = true; scene.add(coveSand);
+
+    // --------------------------------------------------------------------------
+    // 5. ZONE 01 — AMETHYST SPIRE, MONORAIL, ZCLOUD HQ, REAL SHAMEER & HYPERCAR
+    // --------------------------------------------------------------------------
+    addDistrictRing('downtown', 0, -4, 32, 26, 0xa855f7);
+
+    const spireGroup = new THREE.Group(); scene.add(spireGroup);
+    const spireMat = new THREE.MeshStandardMaterial({ color: 0x221d38, map: texViolet, emissive: 0x9333ea, emissiveMap: texViolet, emissiveIntensity: 0.65, metalness: 0.88, roughness: 0.16, transparent: true, opacity: 0.98 });
+    addLuxuryBlock(new THREE.CylinderGeometry(11, 13, 1.5, 32), new THREE.Vector3(0, 0.75, 0), matObsidian, 0xa855f7, spireGroup);
+    addLuxuryBlock(new THREE.CylinderGeometry(8.5, 10, 2.0, 24), new THREE.Vector3(0, 2.5, 0), spireMat, 0xa855f7, spireGroup);
+    const pRing1 = new THREE.Mesh(new THREE.TorusGeometry(11.1, 0.14, 8, 56), new THREE.MeshBasicMaterial({ color: 0xf5d08a }));
+    pRing1.rotation.x = Math.PI / 2; pRing1.position.y = 1.52; spireGroup.add(pRing1);
+    const pRing2 = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.12, 8, 48), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    pRing2.rotation.x = Math.PI / 2; pRing2.position.y = 3.52; spireGroup.add(pRing2);
+    addLuxuryBlock(new THREE.CylinderGeometry(3.0, 6.2, 38, 8), new THREE.Vector3(0, 22.5, 0), spireMat, 0xc084fc, spireGroup);
+    [12, 20, 28, 35].forEach((by) => {
+      const r = 6.2 - ((by - 3.5) / 38) * 3.2 + 0.12;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.06, 0.28, 8), matGold);
+      band.position.y = by; spireGroup.add(band);
+    });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const wg = new THREE.Group(); wg.rotation.y = -a;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.45, 39.5, 1.8), matGold);
+      fin.position.set(4.3, 27.5, 0); fin.rotation.z = 0.045; wg.add(fin); spireGroup.add(wg);
+    }
+    const spireCollar = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 2.7, 1.2, 12), matGold);
+    spireCollar.position.set(0, 42.1, 0); spireGroup.add(spireCollar);
+    crystalMesh = new THREE.Mesh(new THREE.OctahedronGeometry(3.0, 0), new THREE.MeshPhysicalMaterial({ color: 0xd8b4fe, emissive: 0xa855f7, emissiveIntensity: 1.9, metalness: 0.2, roughness: 0.05, clearcoat: 1.0 }));
+    crystalMesh.scale.set(0.8, 1.9, 0.8); crystalMesh.position.set(0, 49.5, 0); spireGroup.add(crystalMesh);
+    rotatingElements.push(crystalMesh);
+    const beamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 1.2, 26, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.075, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    beamMesh.position.set(0, 62.5, 0); spireGroup.add(beamMesh);
+
+    // Monorail Ring + 2 Orbiting 3-Car Trains
+    const monoRadius = 21.5, monoY = 13.5;
+    const monoRing = new THREE.Mesh(new THREE.TorusGeometry(monoRadius, 0.52, 10, 72), matSilver);
+    monoRing.rotation.x = Math.PI / 2; monoRing.position.y = monoY; scene.add(monoRing);
+    const monoGlow = new THREE.Mesh(new THREE.TorusGeometry(monoRadius, 0.09, 6, 72), new THREE.MeshBasicMaterial({ color: 0xffecd1 }));
+    monoGlow.rotation.x = Math.PI / 2; monoGlow.position.y = monoY - 0.5; scene.add(monoGlow);
+    [0.65, 2.25, 3.85, 5.45].forEach((a) => {
+      const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.56, monoY - 0.2, 10), matSilver);
+      pier.position.set(Math.cos(a) * monoRadius, (monoY - 0.2) / 2, Math.sin(a) * monoRadius); scene.add(pier);
+    });
+    const podMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.58, roughness: 0.16 });
+    const podGlassMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd });
+    for (let t = 0; t < 2; t++) {
+      const train = new THREE.Group();
+      [-3.8, 0, 3.8].forEach((cz) => {
+        const car = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.0, 3.4), podMat); car.position.set(0, 0.78, cz);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.44, 2.7), podGlassMat); glass.position.set(0, 0.88, cz);
+        train.add(car, glass);
+      });
+      scene.add(train); monorailPods.push(train);
+    }
+
+    // ZCloud Digitech HQ
+    const zMat = new THREE.MeshStandardMaterial({ color: 0x16263b, map: texCyan, emissive: 0x38bdf8, emissiveMap: texCyan, emissiveIntensity: 0.58, metalness: 0.88, roughness: 0.16, transparent: true, opacity: 0.98 });
+    addLuxuryBlock(new THREE.BoxGeometry(11.5, 25, 10), new THREE.Vector3(18, 12.5, -10), zMat, 0x22d3ee);
+    addLuxuryBlock(new THREE.BoxGeometry(7.8, 4.2, 7.2), new THREE.Vector3(18, 27.1, -10), zMat, 0xe0b940);
+    for (let fx = 13.0; fx <= 23.0; fx += 2.0) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 25.2, 0.42), matGold);
+      fin.position.set(fx, 12.6, -4.85); scene.add(fin);
+    }
+    const zSign = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 2.6), new THREE.MeshBasicMaterial({ map: zcloudSignTex }));
+    zSign.position.set(18, 11.5, -4.55); scene.add(zSign);
+
+    // REAL SHAMEER 3D GLB standing beside ZCloud HQ with soft golden key light
+    const shameerKey = new THREE.PointLight(0xffe6b8, 2.8, 18, 1.5);
+    shameerKey.position.set(15.2, 4.2, 2.8); scene.add(shameerKey);
+    loadGLB('/models/shameer.glb', 2.45, 0.05, (root) => {
+      root.position.set(15.4, 0.05, 0.8);
+      root.rotation.y = 0.25;
+      scene.add(root);
+    });
+
+    // REAL HYPERCAR GLB parked out front (replaces fallback box)
+    const hyperFallback = new THREE.Group();
+    hyperFallback.position.set(19.2, 0.05, 0.8); hyperFallback.rotation.y = 0.35;
+    const fbBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.75, 4.6), matObsidian); fbBody.position.y = 0.5;
+    hyperFallback.add(fbBody); scene.add(hyperFallback);
+    loadGLB('/models/hypercar.glb', 1.42, 0.05, (root) => {
+      hyperFallback.visible = false;
+      root.position.set(19.2, 0.05, 0.8);
+      root.rotation.y = 0.38;
+      scene.add(root);
+    });
+
+    // Flared Saucer Helipad Tower + REAL HELICOPTER GLB
+    const hTowerMat = new THREE.MeshStandardMaterial({ color: 0x162436, map: texCyan, emissive: 0xffdca8, emissiveMap: texCyan, emissiveIntensity: 0.55, metalness: 0.85, roughness: 0.18, transparent: true, opacity: 0.98 });
+    addLuxuryBlock(new THREE.CylinderGeometry(3.8, 4.6, 19.5, 24), new THREE.Vector3(-22, 9.75, -10), hTowerMat, 0xe0b940);
+    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 3.85, 1.6, 32), matSilver);
+    saucer.position.set(-22, 19.5, -10); scene.add(saucer);
+    const padTop = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 6.8, 0.45, 32), new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.45 }));
+    padTop.position.set(-22, 20.5, -10); scene.add(padTop);
+    const hGlow = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.14, 8, 48), new THREE.MeshBasicMaterial({ color: 0xf5d08a }));
+    hGlow.rotation.x = Math.PI / 2; hGlow.position.set(-22, 20.8, -10); scene.add(hGlow);
+
+    const heliFallback = new THREE.Group();
+    heliFallback.position.set(-22, 20.75, -10); heliFallback.rotation.y = 0.65;
+    const hBody = new THREE.Mesh(new THREE.SphereGeometry(1.05, 14, 10), matObsidian); hBody.scale.set(0.88, 0.78, 1.8); hBody.position.y = 0.95;
+    heliMainRotor = new THREE.Group(); heliMainRotor.position.set(0, 1.9, 0);
+    for (let i = 0; i < 4; i++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.05, 0.2), matGold);
+      b.position.set(Math.cos(i * Math.PI / 2) * 1.7, 0, Math.sin(i * Math.PI / 2) * 1.7); b.rotation.y = -i * Math.PI / 2;
+      heliMainRotor.add(b);
+    }
+    heliTailRotor = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 0.12), matGold); heliTailRotor.position.set(0.2, 1.5, -4.9);
+    heliFallback.add(hBody, heliMainRotor, heliTailRotor); scene.add(heliFallback);
+
+    loadGLB('/models/helicopter.glb', 3.4, 20.75, (root, anims) => {
+      heliFallback.visible = false;
+      root.position.set(-22, 20.75, -10);
+      root.rotation.y = 0.65;
+      scene.add(root);
+      if (anims.length > 0) {
+        const m = new THREE.AnimationMixer(root);
+        m.clipAction(anims[0]).play();
+        mixers.push(m);
+      }
+    });
+
+    // Waving 3D Flag of Aureon
+    const flagGroup = new THREE.Group(); flagGroup.position.set(-14, 0, 12); scene.add(flagGroup);
+    const fPed = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 1.1, 20), matObsidian); fPed.position.set(0, 0.55, 0); flagGroup.add(fPed);
+    const fPole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 16, 12), matSilver); fPole.position.set(0, 8.6, 0); flagGroup.add(fPole);
+    flagGeo = new THREE.PlaneGeometry(7.2, 4.2, 24, 14); flagGeo.translate(3.6, 0, 0);
+    flagBasePos = new Float32Array(flagGeo.attributes.position.array);
+    const flagMesh = new THREE.Mesh(flagGeo, new THREE.MeshStandardMaterial({ map: aureonFlagTex, side: THREE.DoubleSide, roughness: 0.36, metalness: 0.22, emissive: 0x201830, emissiveMap: aureonFlagTex, emissiveIntensity: 0.42 }));
+    flagMesh.position.set(0.14, 14.3, 0); flagGroup.add(flagMesh);
+
+    // REAL SKYSCRAPER GLBs flanking left & right (keep sunset horizon open behind Spire!)
+    loadGLB('/models/skyscrapers.glb', 34, 0, (root) => {
+      root.position.set(-64, 0, -14); scene.add(root);
+      const r2 = root.clone(true); r2.position.set(66, 0, -12); r2.rotation.y = Math.PI; scene.add(r2);
+    });
+    loadGLB('/models/tower_fins.glb', 30, 0, (root) => {
+      root.position.set(-54, 0, -28); scene.add(root);
+      const r2 = root.clone(true); r2.position.set(56, 0, -26); r2.rotation.y = 0.8; scene.add(r2);
+    });
+    loadGLB('/models/tower_ribbon.glb', 26, 0, (root) => {
+      root.position.set(-76, 0, 4); scene.add(root);
+      const r2 = root.clone(true); r2.position.set(76, 0, 6); r2.rotation.y = -0.6; scene.add(r2);
+    });
+
+    // REAL RIGGED NPCs near ZCloud HQ & Currency Vault
+    loadGLB('/models/npc_exec_man.glb', 1.85, 0.05, (root, anims) => {
+      root.position.set(13.2, 0.05, 3.2); root.rotation.y = -0.5; scene.add(root);
+      if (anims.length > 0) {
+        const clip = anims.find(a => /idle|talk/i.test(a.name)) || anims[0];
+        const m = new THREE.AnimationMixer(root); m.clipAction(clip).play(); mixers.push(m);
+      }
+    });
+    loadGLB('/models/npc_exec_woman.glb', 1.8, 0.05, (root, anims) => {
+      root.position.set(38.0, 0.05, 22.0); root.rotation.y = 1.2; scene.add(root);
+      if (anims.length > 0) {
+        const clip = anims.find(a => /idle|walk/i.test(a.name)) || anims[0];
+        const m = new THREE.AnimationMixer(root); m.clipAction(clip).play(); mixers.push(m);
+      }
+    });
+
+    // --------------------------------------------------------------------------
+    // 6. ESTATE, MARINA (REAL YACHT.GLB), CURRENCY VAULT, PARK & PALM.GLB
+    // --------------------------------------------------------------------------
+    addDistrictRing('estate', -48, 24, 23, 16, 0xe0b940);
+    const goldTowerMat = new THREE.MeshStandardMaterial({ color: 0x262118, map: texGold, emissive: 0xf5d08a, emissiveMap: texGold, emissiveIntensity: 0.5, metalness: 0.72, roughness: 0.24, transparent: true, opacity: 0.98 });
+    addLuxuryBlock(new THREE.BoxGeometry(18, 4.8, 12), new THREE.Vector3(-48, 2.4, 18), goldTowerMat, 0xe0b940);
+    addLuxuryBlock(new THREE.BoxGeometry(13, 4.2, 9), new THREE.Vector3(-48, 6.8, 17), goldTowerMat, 0xe0b940);
+    addLuxuryBlock(new THREE.BoxGeometry(7.2, 2.8, 6), new THREE.Vector3(-46, 10.2, 16), zMat, 0x22d3ee);
+    addLuxuryBlock(new THREE.BoxGeometry(11.5, 0.7, 6.2), new THREE.Vector3(-34, 0.35, 30), 0x06b6d4, 0x22d3ee, scene, { emissive: 0x0891b2, emissiveIntensity: 0.55, solidOpacity: 0.9 });
+
+    // Marina piers + REAL Draco-optimized YACHT.GLB
+    addDistrictRing('marina', -6, 52, 28, 16, 0x22d3ee);
+    [-20, -8, 4].forEach((px) => {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 20), new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.85 }));
+      pier.position.set(px, 0.12, 46); scene.add(pier);
+      [40, 48, 54].forEach((pz) => {
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfde68a }));
+        bulb.position.set(px, 0.58, pz); scene.add(bulb);
+      });
+    });
+    loadGLB('/models/yacht.glb', 7.2, -0.5, (root) => {
+      [[-14, 52, 0.12], [11, 56, -0.22], [-2, 62, 0.3]].forEach(([yx, yz, ry], i) => {
+        const y = i === 0 ? root : root.clone(true);
+        y.position.set(yx, -0.5, yz); y.rotation.y = ry;
+        scene.add(y);
+        bobbingYachts.push({ mesh: y, phase: i * 1.8 });
+      });
+    });
+    addLuxuryBlock(new THREE.BoxGeometry(11.5, 4.2, 7.6), new THREE.Vector3(14, 2.1, 41), zMat, 0x22d3ee);
+
+    // Circular Currency Vault Colonnade Pavilion
+    addDistrictRing('nightlife', 46, 16, 22, 22, 0xf472b6);
+    const vaultGroup = new THREE.Group(); vaultGroup.position.set(44, 0, 22); scene.add(vaultGroup);
+    const vBase = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9.4, 0.8, 32), matObsidian); vBase.position.set(0, 0.4, 0); vaultGroup.add(vBase);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 7.2, 12), matGold);
+      col.position.set(Math.cos(a) * 7.2, 4.4, Math.sin(a) * 7.2); vaultGroup.add(col);
+    }
+    const vRoof1 = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.42, 10, 48), matObsidian); vRoof1.rotation.x = Math.PI / 2; vRoof1.position.y = 8.1; vaultGroup.add(vRoof1);
+    const vRoof2 = new THREE.Mesh(new THREE.TorusGeometry(7.6, 0.14, 8, 48), matGold); vRoof2.rotation.x = Math.PI / 2; vRoof2.position.y = 8.25; vaultGroup.add(vRoof2);
+    const noteDisplay = new THREE.Group(); noteDisplay.position.set(0, 4.2, 0);
+    noteDisplay.add(new THREE.Mesh(new THREE.BoxGeometry(6.05, 2.95, 0.1), matGold), new THREE.Mesh(new THREE.BoxGeometry(5.8, 2.7, 0.16), new THREE.MeshStandardMaterial({ map: banknoteTex, metalness: 0.45, roughness: 0.35 })));
+    vaultGroup.add(noteDisplay); rotatingElements.push(noteDisplay);
+
+    addLuxuryBlock(new THREE.BoxGeometry(11.5, 16, 10), new THREE.Vector3(56, 8, 4), spireMat, 0xf472b6);
+    const clubCrown = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.6, 10.6), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
+    clubCrown.position.set(56, 16.3, 4); scene.add(clubCrown);
+    addLuxuryBlock(new THREE.BoxGeometry(10.5, 4.8, 7), new THREE.Vector3(38, 2.4, 34), goldTowerMat, 0xf472b6);
+
+    // Central Park & REAL PALM.GLB Groves
+    addDistrictRing('residential', 18, -46, 36, 17, 0x2dd4bf);
+    const parkLawn = new THREE.Mesh(new THREE.BoxGeometry(30, 0.45, 18), new THREE.MeshStandardMaterial({ color: 0x164e3f, roughness: 0.9 }));
+    parkLawn.position.set(8, 0.22, -42); scene.add(parkLawn);
+    [[32, -40], [42, -40], [32, -50], [42, -50], [52, -45]].forEach(([vx, vz]) => {
+      addLuxuryBlock(new THREE.BoxGeometry(6.5, 4.4, 5.5), new THREE.Vector3(vx, 2.2, vz), goldTowerMat, 0x2dd4bf);
+    });
+    loadGLB('/models/palm.glb', 8.5, 0, (root) => {
+      [[-32, 34], [-40, 34], [-54, 34], [30, 34], [38, 40], [48, 39], [-2, -38], [6, -44], [14, -39]].forEach(([px, pz], i) => {
+        const p = i === 0 ? root : root.clone(true);
+        p.position.set(px, 0, pz); p.rotation.y = i * 1.1; scene.add(p);
+      });
+    });
+
+    // --------------------------------------------------------------------------
+    // 7. TRAFFIC, 30S REEL TOUR & CONTROLS
+    // --------------------------------------------------------------------------
+    const trafficGroup = new THREE.Group(); scene.add(trafficGroup);
+    const highwayCurves = [
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-76, 0.35, 30), new THREE.Vector3(-76, 0.35, -56),
+        new THREE.Vector3(76, 0.35, -56), new THREE.Vector3(76, 0.35, 30),
+        new THREE.Vector3(24, 0.35, 31), new THREE.Vector3(-24, 0.35, 31)
+      ], true),
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-74, 0.35, 29), new THREE.Vector3(-20, 0.35, 29),
+        new THREE.Vector3(20, 0.35, 29), new THREE.Vector3(72, 0.35, 29)
+      ], false)
+    ];
+    const dotGeo = new THREE.BoxGeometry(1.1, 0.45, 2.1);
+    highwayCurves.forEach((curve, idx) => {
+      trafficGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(90)), new THREE.LineBasicMaterial({ color: idx === 0 ? 0xf5d08a : 0x22d3ee, transparent: true, opacity: 0.35 })));
+      const count = idx === 0 ? 18 : 8;
+      for (let i = 0; i < count; i++) {
+        const col = i % 3 === 0 ? 0xffe4a3 : (i % 5 === 0 ? 0xf43f5e : 0xe0f2fe);
+        const car = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: col }));
+        trafficGroup.add(car);
+        trafficObjects.push({ mesh: car, curve, t: i / count, speed: (idx === 0 ? 0.026 : 0.04) * (i % 2 === 0 ? 1 : -1) });
+      }
+    });
+
+    const TOUR_BEATS = [
+      { s: 0, e: 5, label: 'Virex Bay · Amethyst Spire', pos: new THREE.Vector3(6, 36, 98), tgt: new THREE.Vector3(0, 18, -2) },
+      { s: 5, e: 10, label: 'Circular Monorail & Winged Spire', pos: new THREE.Vector3(-28, 22, 42), tgt: new THREE.Vector3(0, 26, 0) },
+      { s: 10, e: 15, label: 'Flag of Aureon & Saucer Helipad', pos: new THREE.Vector3(-6, 20, 32), tgt: new THREE.Vector3(-18, 17, 0) },
+      { s: 15, e: 20, label: '◈ 1,000 Currency Vault Pavilion', pos: new THREE.Vector3(34, 8, 42), tgt: new THREE.Vector3(44, 4.5, 22) },
+      { s: 20, e: 25, label: 'Shameer × ZCloud HQ & Hypercar', pos: new THREE.Vector3(15.5, 3.6, 10.5), tgt: new THREE.Vector3(18, 2.5, -1.5) },
+      { s: 25, e: 30, label: 'Sovereign Republic of Aureon', pos: new THREE.Vector3(-56, 44, 102), tgt: new THREE.Vector3(0, 18, -2) }
+    ];
+    const tourPosCurve = new THREE.CatmullRomCurve3(TOUR_BEATS.map(b => b.pos), false, 'catmullrom', 0.45);
+    const tourTgtCurve = new THREE.CatmullRomCurve3(TOUR_BEATS.map(b => b.tgt), false, 'catmullrom', 0.45);
+    const tourPill = document.getElementById('tour-pill');
+    function startTour() { tourActive = true; tourElapsed = 0; camAnim.active = false; tourPill.classList.remove('hidden'); document.getElementById('tour-btn-text').textContent = 'Stop Tour'; document.getElementById('tour-btn-icon').textContent = '■'; }
+    function stopTour() { tourActive = false; tourPill.classList.add('hidden'); document.getElementById('tour-btn-text').textContent = '30s Reel'; document.getElementById('tour-btn-icon').textContent = '▶'; }
+    document.getElementById('btn-tour').addEventListener('click', () => tourActive ? stopTour() : startTour());
+
+    const districtListEl = document.getElementById('district-list');
+    const labelsLayer = document.getElementById('labels-layer');
+    const labelElements = [];
+    function selectDistrict(d) {
+      document.querySelectorAll('.district-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.id === d.id));
+      Object.entries(districtZones).forEach(([id, ring]) => { ring.material.opacity = id === d.id ? 0.92 : 0.2; });
+      document.getElementById('spec-dot').style.backgroundColor = d.color;
+      document.getElementById('spec-title').textContent = d.name;
+      document.getElementById('spec-code').textContent = d.code;
+      document.getElementById('spec-role').textContent = d.role;
+      document.getElementById('spec-glb').textContent = d.glb;
+      document.getElementById('spec-trigger').textContent = d.trigger;
+      flyCameraTo(d.camPos, d.target);
+      if (window.innerWidth < 768) document.getElementById('sidebar').classList.add('closed');
+    }
+    DISTRICTS.forEach((d, idx) => {
+      const btn = document.createElement('button');
+      btn.className = `district-btn w-full text-left rounded-xl p-2 bg-white/[0.02] flex items-start gap-2.5 ${idx === 0 ? 'active' : ''}`;
+      btn.dataset.id = d.id;
+      btn.innerHTML = `<span class="mt-1 w-2 h-2 rounded-full shrink-0" style="background:${d.color}; box-shadow:0 0 8px ${d.color}"></span><div class="min-w-0 flex-1"><div class="flex items-center justify-between gap-2"><span class="text-[11.5px] font-medium text-white truncate">${d.name}</span><span class="font-mono-tech text-[8px] text-slate-400">${d.code}</span></div><p class="font-mono-tech text-[8.5px] text-slate-400 truncate mt-0.5">${d.landmarks}</p></div>`;
+      btn.addEventListener('click', () => selectDistrict(d));
+      districtListEl.appendChild(btn);
+    });
+    LABEL_ANCHORS.forEach(item => {
+      const el = document.createElement('div');
+      el.className = 'landmark-label';
+      el.innerHTML = `<div class="label-pill" style="border-color:${item.color}66"><span style="width:5px;height:5px;border-radius:999px;background:${item.color};box-shadow:0 0 6px ${item.color}"></span><span>${item.text}</span></div><div class="label-stem" style="background:linear-gradient(to bottom, ${item.color}aa, transparent)"></div>`;
+      el.addEventListener('click', () => { const d = DISTRICTS.find(x => x.id === item.districtId); if (d) selectDistrict(d); });
+      labelsLayer.appendChild(el);
+      labelElements.push({ el, pos: item.pos });
+    });
+
+    function updateLabels() {
+      if (!showGridAndLabels || hudHidden) { labelsLayer.style.display = 'none'; return; }
+      labelsLayer.style.display = 'block';
+      const w = window.innerWidth, h = window.innerHeight, v = new THREE.Vector3();
+      labelElements.forEach(({ el, pos }) => {
+        v.copy(pos).project(camera);
+        if (v.z > 1 || v.z < -1) { el.style.opacity = '0'; return; }
+        const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
+        el.style.left = `${x}px`; el.style.top = `${y}px`;
+        el.style.opacity = (x < 0 || x > w || y < 0 || y > h) ? '0' : '0.92';
+      });
+    }
+
+    function setWireframe(on) {
+      isWireframeMode = on;
+      document.getElementById('toggle-wireframe').classList.toggle('active', on);
+      blueprintMeshes.forEach(item => { item.wire.visible = on; item.mesh.material.opacity = on ? item.wireOpacity : item.solidOpacity; });
+    }
+    function setHudHidden(hide) {
+      hudHidden = hide;
+      ['hud-header', 'sidebar', 'hud-controls', 'hud-hint'].forEach(id => document.getElementById(id).classList.toggle('hud-hidden', hide));
+      updateLabels();
+    }
+
+    document.getElementById('btn-overview').addEventListener('click', () => flyCameraTo(defaultCamPos, defaultTarget));
+    document.getElementById('toggle-wireframe').addEventListener('click', () => setWireframe(!isWireframeMode));
+    document.getElementById('toggle-traffic').addEventListener('click', (e) => { showTraffic = !showTraffic; e.currentTarget.classList.toggle('active', showTraffic); trafficGroup.visible = showTraffic; });
+    document.getElementById('toggle-grid').addEventListener('click', (e) => { showGridAndLabels = !showGridAndLabels; e.currentTarget.classList.toggle('active', showGridAndLabels); gridGroup.visible = showGridAndLabels; updateLabels(); });
+    document.getElementById('btn-hide-hud').addEventListener('click', () => setHudHidden(!hudHidden));
+    window.addEventListener('keydown', (e) => { if (e.key === 'h' || e.key === 'H') setHudHidden(!hudHidden); });
+    document.querySelectorAll('.aspect-btn').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.aspect-btn').forEach(b => { const a = b === btn; b.classList.toggle('active', a); b.classList.toggle('bg-cyan-400/20', a); b.classList.toggle('text-cyan-200', a); b.classList.toggle('border-cyan-400/60', a); });
+      document.getElementById('reel-mask').classList.toggle('active', btn.dataset.aspect === '9:16');
+    }));
+    document.querySelectorAll('.atmo-btn').forEach(btn => btn.addEventListener('click', () => {
+      const key = btn.dataset.atmo, p = ATMOSPHERES[key]; if (!p) return;
+      document.querySelectorAll('.atmo-btn').forEach(b => b.classList.toggle('active', b === btn));
+      if (skyDomeMat.map) skyDomeMat.map.dispose();
+      skyDomeMat.map = makeSkyDomeTexture(p.skyTop, p.skyMid, p.skyBot); skyDomeMat.needsUpdate = true;
+      scene.fog.color.setHex(p.fog); scene.fog.density = p.fogDensity;
+      ambientLight.color.setHex(p.ambient); ambientLight.intensity = p.ambientInt;
+      dirLight.color.setHex(p.sun); dirLight.intensity = p.sunInt; dirLight.position.copy(p.sunPos);
+      rimLight.color.setHex(p.rim); rimLight.intensity = p.rimInt;
+      waterMat.color.setHex(p.water); setWireframe(p.wireDefault);
+      loadHDRI(p.hdr, key);
+    }));
+
+    const sidebar = document.getElementById('sidebar');
+    if (window.innerWidth < 768) sidebar.classList.add('closed');
+    document.getElementById('mobile-sidebar-toggle').addEventListener('click', () => sidebar.classList.toggle('closed'));
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (window.innerWidth >= 768) sidebar.classList.remove('closed');
+    });
+
+    // Animation loop
+    const clock = new THREE.Clock(), fpsEl = document.getElementById('fps-counter');
+    let frameCount = 0, fpsTimer = 0, elapsed = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.05); elapsed += delta;
+      frameCount++; fpsTimer += delta;
+      if (fpsTimer >= 0.5) { if (fpsEl) fpsEl.textContent = Math.round(frameCount / fpsTimer); frameCount = 0; fpsTimer = 0; }
+
+      mixers.forEach(m => m.update(delta));
+
+      if (tourActive) {
+        tourElapsed += delta;
+        const u = Math.min(tourElapsed / TOUR_DURATION, 1);
+        tourPosCurve.getPointAt(u, camera.position); tourTgtCurve.getPointAt(u, controls.target);
+        const beat = TOUR_BEATS.find(b => tourElapsed >= b.s && tourElapsed < b.e) || TOUR_BEATS[TOUR_BEATS.length - 1];
+        document.getElementById('tour-label').textContent = beat.label;
+        document.getElementById('tour-progress').style.width = `${u * 100}%`;
+        document.getElementById('tour-time').textContent = `${Math.floor(tourElapsed)}s`;
+        if (tourElapsed >= TOUR_DURATION) stopTour();
+      } else if (camAnim.active) {
+        camAnim.progress += delta / camAnim.duration;
+        const t = Math.min(camAnim.progress, 1);
+        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        if (t >= 1) camAnim.active = false;
+      }
+
+      if (showTraffic) {
+        for (let i = 0; i < trafficObjects.length; i++) {
+          const o = trafficObjects[i]; o.t = (o.t + o.speed * delta + 1) % 1;
+          o.curve.getPointAt(o.t, o.mesh.position);
+          o.mesh.lookAt(o.curve.getPointAt((o.t + (o.speed > 0 ? 0.01 : -0.01) + 1) % 1));
+        }
+      }
+
+      monorailPods.forEach((train, idx) => {
+        const a = elapsed * 0.24 + idx * Math.PI;
+        train.position.set(Math.cos(a) * monoRadius, monoY + 0.14, Math.sin(a) * monoRadius);
+        train.rotation.y = -a;
+      });
+      if (flagGeo && flagBasePos) {
+        const pos = flagGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const bx = flagBasePos[i * 3], by = flagBasePos[i * 3 + 1];
+          pos.setZ(i, Math.sin(bx * 0.9 - elapsed * 4.2 + by * 0.35) * 0.38 * (bx / 7.2));
+        }
+        pos.needsUpdate = true; flagGeo.computeVertexNormals();
+      }
+      if (heliMainRotor && heliMainRotor.parent.visible) heliMainRotor.rotation.y += delta * 12;
+      if (heliTailRotor && heliTailRotor.parent.visible) heliTailRotor.rotation.x += delta * 18;
+      if (crystalMesh) crystalMesh.position.y = 49.5 + Math.sin(elapsed * 1.4) * 0.65;
+      rotatingElements.forEach(el => { el.rotation.y += delta * 0.55; });
+      bobbingYachts.forEach(({ mesh, phase }) => {
+        mesh.position.y = -0.5 + Math.sin(elapsed * 1.1 + phase) * 0.12;
+        mesh.rotation.z = Math.sin(elapsed * 0.75 + phase) * 0.02;
+      });
+
+      controls.update(); renderer.render(scene, camera); updateLabels();
+    }
+    window.onload = animate;
+  </script>
+</body>
+</html>

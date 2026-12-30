@@ -131,47 +131,27 @@ export interface RoadRoute {
  */
 export const MEGA_ROAD_ROUTES: RoadRoute[] = [
   {
-    name: 'Grand Coastal Highway',
-    closed: true,
-    speedScale: 1.15,
-    points: [
-      new THREE.Vector3(-190, 0.3, 68),
-      new THREE.Vector3(-90, 0.3, 74),
-      new THREE.Vector3(24, 0.3, 74),
-      new THREE.Vector3(122, 0.3, 74),
-      new THREE.Vector3(212, 0.3, 56),
-      new THREE.Vector3(212, 0.3, -10),
-      new THREE.Vector3(198, 0.3, -148),
-      new THREE.Vector3(90, 0.3, -148),
-      new THREE.Vector3(-60, 0.3, -148),
-      new THREE.Vector3(-192, 0.3, -140),
-      new THREE.Vector3(-192, 0.3, -20),
-    ],
-  },
-  {
     name: 'Inner Downtown Ring',
     closed: true,
     speedScale: 0.9,
+    // Strictly follows the 4 paved downtown asphalt roads (tension=0 keeps 90° lane turns!)
     points: [
-      new THREE.Vector3(-34, 0.3, -28),
-      new THREE.Vector3(34, 0.3, -28),
-      new THREE.Vector3(34, 0.3, 29),
-      new THREE.Vector3(-34, 0.3, 29),
+      new THREE.Vector3(-34, 0.08, -28),
+      new THREE.Vector3(34, 0.08, -28),
+      new THREE.Vector3(34, 0.08, 29),
+      new THREE.Vector3(-34, 0.08, 29),
     ],
   },
   {
-    name: 'Cross-City Expressway',
+    name: 'Grand Coastal Highway',
     closed: true,
     speedScale: 1.05,
+    // Follows south coastal highway strictly on paved asphalt (zero cutting through open bay!)
     points: [
-      new THREE.Vector3(-140, 0.3, -22),
-      new THREE.Vector3(-56, 0.3, -22),
-      new THREE.Vector3(62, 0.3, -22),
-      new THREE.Vector3(148, 0.3, -22),
-      new THREE.Vector3(148, 0.3, -110),
-      new THREE.Vector3(62, 0.3, -110),
-      new THREE.Vector3(-56, 0.3, -110),
-      new THREE.Vector3(-140, 0.3, -110),
+      new THREE.Vector3(-192, 0.08, 74),
+      new THREE.Vector3(212, 0.08, 74),
+      new THREE.Vector3(212, 0.08, -22),
+      new THREE.Vector3(-192, 0.08, -22),
     ],
   },
 ];

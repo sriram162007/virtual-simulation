@@ -235,9 +235,25 @@ export function buildShameerCharacter(bag: DisposalBag): ShameerCharacterRig {
     if (rig.usingGLB) {
       animCtrl?.setWalking(walking);
       animCtrl?.update(dt);
-      // Gentle living idle breathing relative to baseRootY (NEVER overwrite grounding!)
-      if (glbAsset && !walking) {
-        glbAsset.root.position.y = baseRootY + Math.sin(elapsed * 1.6) * 0.01;
+      // Natural procedural step cadence while static shameer.glb awaits Mixamo/UniRig skeleton!
+      if (glbAsset) {
+        if (walking && !animCtrl) {
+          glbAsset.root.position.y = baseRootY + Math.abs(Math.sin(elapsed * 9.2)) * 0.085;
+          glbAsset.root.rotation.z = THREE.MathUtils.lerp(
+            glbAsset.root.rotation.z,
+            Math.sin(elapsed * 9.2) * 0.048,
+            0.25
+          );
+          glbAsset.root.rotation.x = THREE.MathUtils.lerp(glbAsset.root.rotation.x, 0.075, 0.15);
+        } else {
+          glbAsset.root.position.y = THREE.MathUtils.lerp(
+            glbAsset.root.position.y,
+            baseRootY + Math.sin(elapsed * 1.6) * 0.012,
+            0.2
+          );
+          glbAsset.root.rotation.z = THREE.MathUtils.lerp(glbAsset.root.rotation.z, 0, 0.2);
+          glbAsset.root.rotation.x = THREE.MathUtils.lerp(glbAsset.root.rotation.x, 0, 0.2);
+        }
       }
       // Keep face patch crisp from front/3-quarter angles & fade smoothly when orbiting behind
       if (facePatch && camera) {
